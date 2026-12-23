@@ -179,7 +179,8 @@ export class Stage {
     let p = this.pending.get(id);
     if (!p) {
       p = this.build(id).catch((e) => {
-        this.pending.delete(id);
+        // The stage asks again on every frame, so a failed shoe is left alone for a while.
+        setTimeout(() => this.pending.delete(id), 5000);
         throw e;
       });
       this.pending.set(id, p);

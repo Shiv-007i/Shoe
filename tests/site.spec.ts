@@ -126,6 +126,112 @@ test('the shop is its own page, and Back returns to the film where it was left',
   expect(errors).toEqual([]);
 });
 
+const story = (page: Page) => page.evaluate(() => [...document.querySelectorAll('.scene.on')].map((e) => e.id).join());
+
+test('a double click on Shop is one step back, and Back closes an open bag', async ({ page }) => {
+  await open(page);
+  await go(page, 14.2);
+  const main = page.getByRole('navigation', { name: 'Main' });
+  const steps = await page.evaluate(() => history.length);
+  await main.getByRole('button', { name: 'Shop' }).dblclick();
+  await inShop(page);
+  await expect(page.locator('.ink-ring')).toHaveCount(0, { timeout: 4000 });
+  expect(await page.evaluate(() => history.length)).toBe(steps + 1);
+  await page.getByRole('button', { name: /^Bag/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Bag' })).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect(page.locator('#shop')).toHaveCount(0);
+  await expect(page.locator('#show-stomp')).toHaveClass(/on/);
+});
+
+test('resizing keeps the same scene, in the film and from the shop', async ({ page }) => {
+  await open(page);
+  await go(page, 14.2);
+  expect(await story(page)).toBe('show-stomp');
+  await page.setViewportSize({ width: 1000, height: 500 });
+  await page.waitForTimeout(700);
+  expect(await story(page)).toBe('show-stomp');
+  await toShop(page);
+  await page.setViewportSize({ width: 1440, height: 810 });
+  await page.goBack();
+  await expect(page.locator('.ink-ring')).toHaveCount(0, { timeout: 4000 });
+  await expect(page.locator('#show-stomp')).toHaveClass(/on/);
+});
+
+test('Tab only reaches what can be seen', async ({ page }) => {
+  await open(page);
+  await go(page, 14.2);
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.press('Tab');
+    const seen = await page.evaluate(() => {
+      const e = document.activeElement as HTMLElement;
+      return e === document.body || !e.closest('.scene') || !!e.closest('.scene.on') ? '' : e.outerHTML.slice(0, 120);
+    });
+    expect(seen).toBe('');
+  }
+});
+
+test('a shoe that will not load is not asked for on every frame', async ({ page }) => {
+  let asked = 0;
+  await page.route('**/shoes/spike.bin', (r) => (asked++, r.fulfill({ status: 404, body: '' })));
+  await open(page);
+  await go(page, 11.4 + 5 * 1.6 + 1, 3000);
+  expect(asked).toBeGreaterThan(0);
+  expect(asked).toBeLessThan(4);
+});
+
+test('the shop does not download shoes nobody is looking at', async ({ page }) => {
+  const shoes: string[] = [];
+  page.on('response', (r) => r.url().endsWith('.bin') && shoes.push(r.url().split('/').pop()!));
+  await page.goto('/?steady#/shop');
+  await page.waitForSelector('.loader.gone', { state: 'attached' });
+  await page.waitForTimeout(2500);
+  expect([...new Set(shoes)]).toEqual(['shift.bin']);
+});
+
+test('the film comes back after the graphics card is reset', async ({ page }) => {
+  await open(page);
+  await page.waitForTimeout(4000);
+  await go(page, 12.6);
+  // The canvas itself is replaced, so the whole page is photographed.
+  const shot = () => page.screenshot({ style: ONLY_3D });
+  const before = await shot();
+  await page.evaluate(async () => {
+    const x = document.querySelector('canvas')!.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
+    x.loseContext();
+    await new Promise((f) => setTimeout(f, 600));
+    x.restoreContext();
+  });
+  await expect.poll(async () => changed(page, before, await shot()), { timeout: 15000 }).toBeLessThan(0.004);
+});
+
+test('the printed version takes over when the graphics card stays away', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => document.querySelector('canvas')!.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
+  await expect(page.locator('html')).toHaveClass(/flat/, { timeout: 8000 });
+  await expect(page.locator('canvas')).toHaveCount(0);
+});
+
+test('two tabs share one bag', async ({ page, context }) => {
+  const other = await context.newPage();
+  for (const [p, id] of [[page, 'skid'], [other, 'slip']] as const) {
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    await p.goto('/#/shop');
+    await expect(p.locator(`#shop-${id}`)).toBeAttached();
+  }
+  for (const [p, id] of [[page, 'skid'], [other, 'slip']] as const) {
+    await p.locator(`#shop-${id} .sizes input`).first().check({ force: true });
+    await p.locator(`#shop-${id}`).getByRole('button', { name: 'Add to bag' }).click();
+  }
+  for (const p of [page, other]) await expect(p.locator('.bag-button')).toHaveAccessibleName('Bag, 2 pairs');
+  // Without smooth scrolling, Shop still leads back to the top.
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => scrollTo(0, 3000));
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Shop' }).click();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+});
+
 test('every shoe performs in 3D, and its card sells it', async ({ page }) => {
   const errors = await open(page, '');
   await page.waitForTimeout(3500);

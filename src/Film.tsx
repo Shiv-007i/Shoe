@@ -1,6 +1,6 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import Lenis from 'lenis';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { film } from './clock';
 import { Stage } from './stage/Stage';
 import { CHAPTER, LINEUP, at } from './stage/story';
@@ -13,12 +13,16 @@ interface Props {
   steady: boolean;
   onReady: () => void;
   onFail: () => void;
+  /** The graphics card was reset: everything on it has to be made again. */
+  onReset?: () => void;
 }
 
-function Projector({ steady, onReady, onFail }: Props) {
+function Projector({ steady, onReady, onFail, onReset }: Props) {
   const { gl, size, viewport, setDpr } = useThree();
   const stage = useRef<Stage>(null);
   const slow = useRef({ n: 0, sum: 0, cap: 0 });
+  /** The height of one screen of film in the last frame. 0 while the film is away. */
+  const tall = useRef(0);
 
   useEffect(() => {
     const s = new Stage(gl, phone());
@@ -30,6 +34,8 @@ function Projector({ steady, onReady, onFail }: Props) {
         s.resize(size.width, size.height, viewport.dpr);
         await s.warm();
         if (gone) return;
+        await s.wear(get().model, get().ways, true).catch(() => {});
+        if (gone) return;
         stage.current = s;
         film.stage = s;
         onReady();
@@ -40,10 +46,17 @@ function Projector({ steady, onReady, onFail }: Props) {
       });
     const lenis = new Lenis({ autoRaf: false, lerp: 0.11 });
     film.lenis = lenis;
+    if (get().panel) lenis.stop();
+    // Browsers can take the graphics card away. If it is not back soon, the printed version takes over.
+    let giveUp = 0;
+    const lost = () => (giveUp = window.setTimeout(onFail, 4000));
+    const back = () => (clearTimeout(giveUp), onReset?.());
+    gl.domElement.addEventListener('webglcontextlost', lost);
+    gl.domElement.addEventListener('webglcontextrestored', back);
     // The other shoes are fetched one at a time: all of them on a computer, just the next two on a phone.
     let next = 0;
     const fetching = setInterval(() => {
-      if (!film.stage || document.hidden) return;
+      if (!film.stage || film.away || document.hidden) return;
       const ahead = phone() ? Math.floor((film.t - at.line) / CHAPTER) + 3 : LINEUP.length;
       if (next < Math.min(ahead, LINEUP.length)) void s.fetchModel(LINEUP[next++]).catch(() => {});
     }, 450);
@@ -58,6 +71,9 @@ function Projector({ steady, onReady, onFail }: Props) {
     return () => {
       gone = true;
       clearInterval(fetching);
+      clearTimeout(giveUp);
+      gl.domElement.removeEventListener('webglcontextlost', lost);
+      gl.domElement.removeEventListener('webglcontextrestored', back);
       off();
       removeEventListener('pointermove', point);
       lenis.destroy();
@@ -75,6 +91,12 @@ function Projector({ steady, onReady, onFail }: Props) {
     if (!s) return;
     film.lenis?.raf(performance.now());
     const screen = film.screen();
+    // A resized window changes how long the film is. Stay in the same scene.
+    if (tall.current && !film.away && screen !== tall.current) {
+      film.lenis?.resize();
+      film.to(film.t);
+    }
+    tall.current = film.away ? 0 : screen;
     if (!film.away) film.t = s.input.t = Math.min(at.end, Math.max(0, scrollY / screen));
     s.input.pack = film.pack;
     s.input.peel = film.peel;
@@ -97,10 +119,11 @@ function Projector({ steady, onReady, onFail }: Props) {
 }
 
 export default function Film(props: Props) {
+  const [take, setTake] = useState(0);
   return (
     <div className="film" aria-hidden="true">
-      <Canvas shadows="percentage" dpr={[1, phone() ? 1.5 : 1.75]} flat linear gl={{ antialias: false, alpha: false, powerPreference: 'high-performance' }}>
-        <Projector {...props} />
+      <Canvas key={take} shadows="percentage" dpr={[1, phone() ? 1.5 : 1.75]} flat linear gl={{ antialias: false, alpha: false, powerPreference: 'high-performance' }}>
+        <Projector {...props} onReset={() => setTake((n) => n + 1)} />
       </Canvas>
     </div>
   );

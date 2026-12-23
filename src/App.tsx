@@ -31,6 +31,8 @@ const posterY = (shoe: ModelId) => {
   const wall = document.querySelector<HTMLElement>('.wall')!;
   return wall.offsetTop + MODELS.findIndex((m) => m.id === shoe) * (wall.firstElementChild as HTMLElement).offsetHeight;
 };
+/** Whether the address already says so. During a transition it is ahead of what is on screen. */
+const here = (p: Page) => read().name === p.name && (!p.shoe || read().shoe === p.shoe);
 /** `?steady` holds every idle movement still and skips the opening. The tests use it. */
 const steady = new URLSearchParams(location.search).has('steady');
 
@@ -58,7 +60,7 @@ export function App() {
   const shopButton = useRef<HTMLButtonElement>(null);
   const busy = useRef(false);
   /** How far down the film the visitor was when they left it. */
-  const left = useRef(0);
+  const left = useRef({ y: 0, t: 0 });
 
   useEffect(() => {
     const m = matchMedia('(prefers-reduced-motion: reduce)');
@@ -97,15 +99,21 @@ export function App() {
     queued.current = null;
     if (next) await only(next);
   };
-  const focus = (el: HTMLElement) => el.querySelector<HTMLElement>('h1, h2, h3')?.focus({ preventScroll: true });
+  /** A scene can only take focus once it is showing, which is a frame or two after the jump. */
+  const focus = (el: HTMLElement, tries = 20) => {
+    const h = el.querySelector<HTMLElement>('h1, h2, h3');
+    h?.focus({ preventScroll: true });
+    if (h && document.activeElement !== h && tries) requestAnimationFrame(() => focus(el, tries - 1));
+  };
 
   /** Swaps the page behind the paint, and puts each page back where it was left. */
   const show = (p: Page) => {
-    if (!film.away) left.current = scrollY;
+    if (!film.away) left.current = { y: scrollY, t: film.t };
     film.away = p.name === 'shop';
     flushSync(() => setPage(p));
     film.lenis?.resize();
-    let y = p.name === 'film' ? left.current : 0;
+    // The window may have changed size since, so the film is found again by its time.
+    let y = p.name === 'shop' ? 0 : flat ? left.current.y : film.y(left.current.t);
     if (p.shoe) y = posterY(p.shoe);
     if (film.lenis) film.lenis.scrollTo(y, { immediate: true, force: true });
     scrollTo(0, y);
@@ -138,14 +146,19 @@ export function App() {
     history.scrollRestoration = 'manual';
     // A link can open the shop straight on one shoe.
     if (page.shoe) scrollTo(0, posterY(page.shoe));
-    const f = () => void moves.current(read());
+    const f = () => {
+      set({ panel: null });
+      void moves.current(read());
+    };
     addEventListener('popstate', f);
     return () => removeEventListener('popstate', f);
   }, []);
 
   const toShop = useCallback((shoe?: ModelId) => {
     const p: Page = { name: 'shop', shoe };
-    if (film.away && !shoe) return void film.lenis?.scrollTo(0, { duration: 0.9 });
+    if (film.away && !shoe && here(p)) return void (film.lenis ? film.lenis.scrollTo(0, { duration: 0.9 }) : scrollTo(0, 0));
+    // A second click while the bubble is still growing.
+    if (here(p)) return;
     history.pushState({ inside: true }, '', href(p));
     void moves.current(p);
   }, []);
@@ -157,7 +170,7 @@ export function App() {
         else film.to(t);
         focus(target);
       };
-      if (film.away) {
+      if (!here({ name: 'film' })) {
         history.pushState({ inside: true }, '', href({ name: 'film' }));
         return void moves.current({ name: 'film' }, land);
       }
@@ -176,7 +189,7 @@ export function App() {
   );
   /** Back to the film where it was left: the same thing the browser's Back button does. */
   const explore = () => {
-    if (!film.away) return toFilm('draw', 0);
+    if (here({ name: 'film' })) return toFilm('draw', 0);
     if (history.state?.inside) return history.back();
     history.pushState({ inside: true }, '', href({ name: 'film' }));
     void moves.current({ name: 'film' });
@@ -213,7 +226,7 @@ export function App() {
               steady={steady}
               onReady={() => {
                 setReady(true);
-                if (steady) film.stage?.open();
+                if (steady || opened) film.stage?.open();
               }}
               onFail={() => setFlat(true)}
             />

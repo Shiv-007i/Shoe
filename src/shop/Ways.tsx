@@ -5,11 +5,10 @@ interface Props {
   model: ModelId;
   way: ColorwayId;
   onPick: (way: ColorwayId, chip: HTMLElement) => void;
-  large?: boolean;
 }
 /** Colorway chips. Real radio buttons, so arrow keys work. */
-export const Ways = ({ name, model, way, onPick, large }: Props) => (
-  <fieldset className={`ways ${large ? 'large' : ''}`}>
+export const Ways = ({ name, model, way, onPick }: Props) => (
+  <fieldset className="ways">
     <legend className="sr">Colorway</legend>
     {modelOf(model).ways.map((w) => (
       <label key={w.id} title={w.name}>

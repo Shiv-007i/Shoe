@@ -4,10 +4,11 @@ import type { Stage } from './Stage';
 const MID = 0.8; // the box's centre above its base
 let kick: ((strength: number) => void) | null = null;
 let kicks = 0;
+let owner: Stage | null = null;
 
 /** Physics cannot play backwards, so it stays out of the story and lives only here, once the order is packed. Loads on the first kick. */
 export async function kickBox(stage: Stage) {
-  if (!kick) kick = await start(stage);
+  if (!kick || owner !== stage) kick = await start((owner = stage));
   kick(Math.min(1 + kicks++ * 0.15, 1.5));
 }
 

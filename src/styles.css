@@ -72,10 +72,12 @@ nav button:hover { background: var(--hot); color: var(--ink); }
 /* ------------------------------------------------ scenes */
 .scene { position: absolute; left: 0; right: 0; pointer-events: none; }
 .pin { position: sticky; top: 0; height: 100vh; height: 100svh; }
+/* Scenes that are not on are out of reach of the Tab key too, once they have faded. */
+.scene:not(.on) .pin { visibility: hidden; transition: visibility 0s 0.35s; }
 .scene.on button, .scene.on input, .scene.on label, .scene.on a, .scene.on .turn, .scene.on .product { pointer-events: auto; }
 /* Words land one beat after the picture, from slightly off to the side. */
-.hello > *, .shout > *, .side > *, .swatch, .picker, .product, .peel, .cue { opacity: 0; translate: -34px 0; transition: opacity 0.25s, translate 0.35s; will-change: opacity, translate; }
-.on .hello > *, .on .shout > *, .on .side > *, .on .swatch, .on .picker, .on .product, .on .peel, .on .cue { opacity: 1; translate: 0 0; transition: opacity 0.4s, translate 0.75s var(--land); }
+.hello > *, .shout > *, .side > *, .swatch, .product, .peel, .cue { opacity: 0; translate: -34px 0; transition: opacity 0.25s, translate 0.35s; will-change: opacity, translate; }
+.on .hello > *, .on .shout > *, .on .side > *, .on .swatch, .on .product, .on .peel, .on .cue { opacity: 1; translate: 0 0; transition: opacity 0.4s, translate 0.75s var(--land); }
 .on :is(.hello, .shout, .side) > :nth-child(2) { transition-delay: 0.12s; }
 .on :is(.hello, .shout, .side) > :nth-child(3) { transition-delay: 0.22s; }
 
@@ -105,7 +107,7 @@ nav button:hover { background: var(--hot); color: var(--ink); }
 .swatch h2 { font-size: 15px; font-family: inherit; font-style: normal; font-weight: 600; font-stretch: 100%; letter-spacing: 0; line-height: 1.4; }
 .swatch ol { display: grid; }
 .swatch li { grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0.2s; }
-.swatch li.now { opacity: 1; visibility: visible; transition: opacity 0.4s 0.12s, visibility 0s 0.12s; }
+.swatch li.now { opacity: 1; visibility: inherit; transition: opacity 0.4s 0.12s, visibility 0s 0.12s; }
 .swatch h3 { font: var(--display); font-stretch: 140%; font-size: 52px; line-height: 1; letter-spacing: -0.03em; }
 .swatch li .hand { margin: 4px 0 12px; }
 .ticks { display: flex; justify-content: space-between; margin-top: 10px; border-top: 2px solid var(--ink); }
@@ -116,18 +118,12 @@ nav button:hover { background: var(--hot); color: var(--ink); }
 .turn { position: absolute; inset: 12% 0 24%; cursor: grab; touch-action: pan-y; }
 .turn.half { right: 45%; bottom: 22%; }
 .turn:active { cursor: grabbing; }
-.picker { position: absolute; inset: auto 0 clamp(20px, 5vh, 56px); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px 30px; }
-.picker p { width: 230px; text-align: right; }
-.picker .models { flex-basis: 100%; justify-content: center; }
-.picker p b { font-weight: 800; }
-.picker .button { width: 220px; }
 
 .ways { display: flex; gap: 10px; }
 .ways label, .sizes label { position: relative; cursor: pointer; }
 .ways input, .sizes input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .chip { display: block; width: 58px; height: 44px; transform: skewX(-12deg); box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px rgb(20 20 22 / 0.35); transition: translate 0.35s var(--land), box-shadow 0.2s; }
 .chip i { position: absolute; inset: 0 0 0 50%; }
-.large .chip { width: 76px; height: 56px; }
 .ways input:hover + .chip { translate: 0 -4px; }
 .ways input:checked + .chip { box-shadow: 0 0 0 3px var(--paper), 0 0 0 6.5px var(--ink); translate: 0 -4px; }
 .ways input:focus-visible + .chip, .sizes input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 9px; }
@@ -553,8 +549,6 @@ dialog h2 { font: var(--display); font-stretch: 130%; font-size: clamp(32px, 4vw
   .swatch h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .swatch h3 { font-size: 42px; }
   .turn, .turn.half { inset: 12% 0 42%; }
-  .picker { flex-direction: column; gap: 16px; }
-  .picker p { width: auto; text-align: center; }
   .product { top: auto; bottom: clamp(10px, 2svh, 24px); left: var(--pad); width: auto; transform: none; gap: 10px; }
   .product h2 { font-size: 34px; }
   .price { position: absolute; right: 0; top: 0; font-size: 22px; }
@@ -616,7 +610,6 @@ dialog h2 { font: var(--display); font-stretch: 130%; font-size: clamp(32px, 4vw
   .peel .hand, .peel .ends, .notes span { display: none; }
   .shout p, .side p { font-size: 15px; line-height: 1.4; }
   .hello p { font-size: 15px; line-height: 1.35; }
-  .large .chip { width: 60px; height: 44px; }
 }
 
 /* ------------------------------------------------ the printed version: no motion, or no 3D */
@@ -646,7 +639,6 @@ dialog h2 { font: var(--display); font-stretch: 130%; font-size: clamp(32px, 4vw
 .flat .swatch ol { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 26px; }
 .flat .swatch li { grid-area: auto; }
 .flat .swatch h2 { position: static; width: auto; height: auto; clip-path: none; font: var(--display); font-size: 44px; margin-bottom: 14px; }
-.flat .picker { width: 100%; }
 .flat .product { width: min(440px, 100%); justify-self: center; }
 .flat .price { position: static; }
 @media (prefers-reduced-motion: reduce) {

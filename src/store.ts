@@ -58,6 +58,12 @@ export const subscribe = (f: () => void) => {
   subs.add(f);
   return () => void subs.delete(f);
 };
+// Another tab changed the bag: show the same one here, so neither tab overwrites the other.
+addEventListener('storage', (e) => {
+  if (e.key !== KEY && e.key !== null) return;
+  state = { ...state, bag: savedBag() };
+  subs.forEach((f) => f());
+});
 export const useStore = () => useSyncExternalStore(subscribe, get);
 
 export const setWay = (model: ModelId, way: ColorwayId) => set({ ways: { ...state.ways, [model]: way } });
