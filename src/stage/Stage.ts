@@ -10,6 +10,7 @@ import { inkMaterial, inkUniforms } from './ink';
 import { Look, Pose, at, ease, energyAt, moveAt, poseAt, slashAt, wordFor, worldOf } from './story';
 import { NOTES } from './notes';
 import { Loose, Packing, Parcel } from './packing';
+import { Air, airAt } from './air';
 import { makeStudio } from './studio';
 
 const LEVELS: Record<ShoePart['group'], [number, number]> = {
@@ -66,6 +67,7 @@ export class Stage {
   private layers = new Map<string, Group[]>();
   /** Everything that happens at the checkout. Physics reads the pile from it. */
   packing: Packing;
+  private air: Air;
   private ground: Mesh;
   private key = new DirectionalLight('#fff1df', 2.4);
   private cast = new ShadowMaterial({ opacity: 0.2 });
@@ -163,6 +165,9 @@ export class Stage {
     const quad = new Mesh(tri, this.post);
     quad.frustumCulled = false;
     this.postScene.add(quad);
+    this.air = new Air(lite, this.mats.cut);
+    this.scene.add(this.air.real);
+    this.inkScene.add(this.air.ink);
     this.packing = new Packing(lite, (id) => this.bodies.get(id)?.shoe, () => (this.last = ''));
     this.packing.set([{ model: 'shift', way: '01' }]);
     this.scene.add(this.packing.root, this.key.target);
@@ -218,6 +223,7 @@ export class Stage {
     this.shoe.add(body.shoe);
     this.inkShoe.add(body.ink);
     this.bodies.set(id, body);
+    this.air.prepare(id);
   }
 
   /** Puts one shoe on the stand and the others away. */
@@ -350,7 +356,7 @@ export class Stage {
   private side(l: Look, o: Outfit) {
     const model = l.model === 'mine' ? o.model : l.model;
     const way = l.way ?? o.ways[model];
-    return { mode: l.mode, model, way, ...worldOf(model, way), ...(l.world ? { world: l.world, type: l.type!, pat: l.pat, ink: l.ink } : {}) };
+    return { mode: l.mode, mine: l.model === 'mine', model, way, ...worldOf(model, way), ...(l.world ? { world: l.world, type: l.type!, pat: l.pat, ink: l.ink } : {}) };
   }
 
   /** Stands a shoe in its pose, with as much of its own move as the scene allows. */
@@ -374,7 +380,8 @@ export class Stage {
   }
 
   /** Points the camera. Tall shoes need it a step further back. */
-  private aim(p: Pose, model: ModelId, packing: boolean, portrait: boolean, shape: number) {
+  private aim(p: Pose, s: { model: ModelId; way: ColorwayId; mine: boolean }, packing: boolean, portrait: boolean, shape: number, energy: number) {
+    const { model } = s;
     const aspect = this.w / this.h;
     const near = p.dist < 4;
     const fit = portrait ? Math.max(1, 0.462 / aspect) : Math.max(1, 1 / shape);
@@ -389,6 +396,7 @@ export class Stage {
     cam.lookAt(p.tx, ty, p.tz);
     cam.setViewOffset(this.w, this.h, -p.sx * this.h * shape, (p.sy + this.shake * 0.012) * this.h, this.w, this.h);
     cam.updateMatrixWorld();
+    this.air.update(cam, p, shape, { ...s, t: this.input.t, clock: this.clock, energy: this.input.steady || this.input.still ? 0 : energy, amount: packing ? 0 : airAt(this.input.t), far: dist });
   }
 
   frame(dt: number) {
@@ -482,7 +490,8 @@ export class Stage {
       for (const g of groups) g.position.set(over * p.apart, (up + 0.55) * p.apart, 0);
     }
     this.stand(main.model, p, energy);
-    this.aim(p, main.model, packing, portrait, shape);
+    // While a colour sweeps in, the air changes as the slash passes the middle.
+    this.aim(p, { ...main, way: a.model === b.model && offset < 0 ? b.way : main.way }, packing, portrait, shape, energy);
 
     // Type and construction lines.
     const wordA = packing ? '' : wordFor(near, t);
@@ -503,7 +512,8 @@ export class Stage {
     u.uSpeed.value = this.speed;
     const scene = [
       t, draw, offset, this.spin, this.lean[0].toFixed(4), this.lean[1].toFixed(4), a.model, a.way, b.model, b.way, this.bodies.size, this.peel.toFixed(4), this.w, this.h, this.dpr, input.pack,
-      alive && energy > 0.001 ? this.clock : 0,
+      // Phones only redraw the air while a shoe is performing.
+      alive && (energy > 0.001 || (!this.lite && !packing && airAt(t) > 0)) ? this.clock : 0,
     ].join();
     const sig = [scene, boil, moving ? this.clock : 0, this.speed].join();
     if (sig === this.last) return false;
@@ -534,7 +544,7 @@ export class Stage {
       if (pair) {
         this.show(b.model);
         this.stand(b.model, p, energy);
-        this.aim(p, b.model, packing, portrait, shape);
+        this.aim(p, b, packing, portrait, shape, energy);
         this.mats.dress(b.model, b.way, b.way);
         photograph(b, this.realRT2);
       }
@@ -577,6 +587,8 @@ export class Stage {
     // One step at a time, so the opening keeps marching while this happens behind it.
     const breathe = () => new Promise((r) => setTimeout(r, 30));
     this.show('shift');
+    // The bubbles around SLIP-04 are the only glass on the site.
+    this.air.prepare('slip');
     // Every shader is handed to the graphics driver at once, and it works on them in the background.
     const { gl } = this;
     const jobs: Promise<unknown>[] = [];
@@ -629,6 +641,7 @@ export class Stage {
     this.frame(0);
     this.show(model);
     this.mats.dress(model, way);
+    this.air.ink.visible = false;
     const q = new Quaternion().setFromEuler(new Euler(p.roll, p.turn, p.pitch, 'YZX'));
     const pivot = new Vector3(0, 0.62, 0);
     this.inkShoe.quaternion.copy(q);

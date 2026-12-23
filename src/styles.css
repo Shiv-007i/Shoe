@@ -83,7 +83,7 @@ nav button:hover { background: var(--hot); color: var(--ink); }
 
 .scene h2 { font: var(--display); font-stretch: 130%; font-size: clamp(40px, 5.4vw, 92px); line-height: 0.9; letter-spacing: -0.035em; }
 .hello { position: absolute; left: var(--pad); bottom: clamp(24px, 6vh, 64px); max-width: clamp(190px, 21vw, 300px); display: grid; gap: 14px; justify-items: start; }
-.cue { position: absolute; right: var(--pad); bottom: clamp(24px, 6vh, 64px); rotate: -4deg; }
+.cue { padding: 2px 12px 4px; background: var(--paper); position: absolute; right: var(--pad); bottom: clamp(24px, 6vh, 64px); rotate: -4deg; }
 .shout { position: absolute; left: var(--pad); top: 50%; transform: translateY(-50%); width: min(44vw, 720px); display: grid; gap: 26px; }
 .shout h2 { font-size: clamp(48px, 6vw, 118px); line-height: 0.84; }
 .shout h2 span { display: block; }

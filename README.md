@@ -40,6 +40,7 @@ No Blender, no downloaded models, no photos. Everything is code.
 | `src/Intro.tsx` | The opening, which is also the loader. It marches in time until the shoe is ready. Long on the first visit, short after that. |
 | `src/Bubble.ts` | The drop of ink that opens the shop and drains back into its button |
 | `src/shop/Shop.tsx`, `Art.tsx` | The flat shop: one living poster per shoe |
+| `src/stage/things.ts`, `src/stage/air.ts` | What floats around each shoe (alarm clocks, ducks, trophies, eyeballs), and how it is placed, drifts, and jumps when the shoe lands |
 | `src/stage/packing.ts` | The checkout. Every pair gets its own box: up to four are packed side by side, bigger orders take turns, and finished boxes jump onto a pile |
 | `src/stage/kick.ts` | The one place with physics. It loads only if you kick the pile. |
 | `src/shop/` | Product panel, bag, size guide, checkout checklist |

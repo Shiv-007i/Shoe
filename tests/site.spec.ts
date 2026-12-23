@@ -1,5 +1,6 @@
 import { Locator, Page, expect, test } from '@playwright/test';
-import { poseAt } from '../src/stage/story';
+import { airAt } from '../src/stage/air';
+import { at, poseAt } from '../src/stage/story';
 
 const END = 25.7;
 /** Compare the picture alone: the words around it have their own timing. */
@@ -74,6 +75,12 @@ test('the story plays, and plays back the same', async ({ page }) => {
   }
   expect(new Set(seen.map((b) => b.length)).size).toBe(times.length);
   expect(errors).toEqual([]);
+});
+
+test('the air is full around every shoe, and clears where it would be in the way', () => {
+  for (const t of [0, 2, at.soleHold, at.line + 1, at.buy - 0.2, at.buyHold]) expect(airAt(t), `${t}`).toBeGreaterThan(0.95);
+  // The parts and their notes, the close-ups, and the flat print stay as they are.
+  for (const t of [at.apartHold, at.mesh, at.tpu, at.print, at.end]) expect(airAt(t), `${t}`).toBeLessThan(0.001);
 });
 
 test('OFFSTEP has left before Move different arrives', async ({ page }) => {
