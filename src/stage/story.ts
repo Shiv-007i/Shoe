@@ -85,12 +85,6 @@ export interface Pose {
   apart: number;
   shadow: number;
   print: number;
-  box: number;
-  lid: number;
-  /** Packing: tissue folded over, tape laid down, and the box's squash when something lands in it. */
-  fold: number;
-  tape: number;
-  squash: number;
   word: number;
   wx: number; wy: number; ww: number;
   guides: number;
@@ -99,7 +93,7 @@ type Key = { t: number } & Partial<Pose>;
 
 const rest: Pose = {
   az: -0.42, el: 0.2, dist: 8.2, tx: 0, ty: 0.72, tz: 0, sx: 0, sy: 0, y: 0, roll: 0, pitch: 0, turn: 0,
-  apart: 0, shadow: 1, print: 0, box: 0, lid: 0, fold: 0, tape: 0, squash: 0, word: 1, wx: 0, wy: 0.12, ww: 1.62, guides: 1,
+  apart: 0, shadow: 1, print: 0, word: 1, wx: 0, wy: 0.12, ww: 1.62, guides: 1,
 };
 
 const wide: Key[] = [
@@ -252,20 +246,51 @@ export const moveAt = (model: ModelId, s: number): Move => ({ y: 0, roll: 0, pit
 export const energyAt = (t: number) => (t < at.apart ? ease((t - at.real + 0.4) / 0.5) * ease((at.apart - t) / 0.3) : ease((t - at.line - 0.2) / 0.3) * ease((at.buy + 0.4 - t) / 0.4));
 
 const drop = (x: number) => Math.min(1, Math.max(0, x)) ** 2.4;
-/** The packing scene, in seconds. It runs on a clock at the checkout, not on scroll. */
-export const PACK = { land: 1.3, fold: 1.75, lid: 2.5, shut: 2.9, tape: 3.25, done: 4.1 };
-export function packAt(s: number, portrait: boolean, tallShoe: boolean, out: Pose): Pose {
-  const near = ease((s - 3.7) / 1);
-  const size = tallShoe ? 1.24 : 1;
+/** Packing one pair, in seconds. It runs on a clock at the checkout, not on scroll. */
+export const PACK = { land: 1.3, fold: 1.75, lid: 2.5, shut: 2.9, tape: 3.25, sealed: 3.9, hop: 0.6, done: 4.1 };
+/** Up to four boxes are packed side by side. The next four follow this many seconds later. */
+export const LOAD = 4;
+export const TURN = 4.4;
+export const startOf = (i: number) => Math.floor(i / LOAD) * TURN + (i % LOAD) * 0.35;
+/** shortcut: a bigger order shows this many boxes and counts the rest, because more would not fit in one pile. */
+export const MOST = 20;
+/** How long an order takes. Big ones are packed faster, so nobody waits more than 13 seconds. */
+export function packPlan(n: number) {
+  const total = n === 1 ? PACK.done : startOf(n - 1) + PACK.sealed + PACK.hop + 0.3;
+  const rate = Math.max(1, total / 13);
+  return { rate, done: total / rate };
+}
+/** One box, `s` seconds into being packed. */
+export function boxAt(s: number) {
   const hit = (at: number, size: number) => (s > at ? size * Math.exp(-(s - at) * 9) * Math.cos((s - at) * 26) : 0);
-  Object.assign(out, rest, {
-    az: -0.72 + 0.26 * ease(s / 4.4), el: 0.44 - 0.14 * near, dist: (portrait ? 25 : 13.4) * size, ty: (tallShoe ? 1.7 : 1.2) - 0.3 * near, sx: portrait ? 0 : 0.34 - 0.66 * near, sy: portrait ? 0.02 + 0.2 * near : 0.02,
-    box: Math.min(1, 1 - (1 - ease(s / 0.55)) - hit(0.55, 0.03)),
-    y: s < PACK.land ? 0.05 + 7 * (1 - drop((s - 0.55) / (PACK.land - 0.55))) : 0.05 + Math.abs(hit(PACK.land, 0.12)),
-    pitch: s < PACK.land ? -0.5 * (1 - drop((s - 0.55) / (PACK.land - 0.55))) : 0,
+  const fall = 1 - drop((s - 0.55) / (PACK.land - 0.55));
+  return {
+    box: Math.min(1, ease(s / 0.55) - hit(0.55, 0.03)),
+    y: s < PACK.land ? 0.05 + 7 * fall : 0.05 + Math.abs(hit(PACK.land, 0.12)),
+    pitch: s < PACK.land ? -0.5 * fall : 0,
     squash: hit(PACK.land, 0.09) + hit(PACK.shut, 0.06),
     fold: ease((s - PACK.fold) / 0.65), lid: drop((s - PACK.lid) / (PACK.shut - PACK.lid)), tape: ease((s - PACK.tape) / 0.6),
-    shadow: 0, word: 0, guides: 0,
+  };
+}
+/** The camera at the checkout: the boxes in a row, then the finished pile beside the receipt. */
+export function packCam(s: number, n: number, portrait: boolean, pile: { z: number; high: number; wide: boolean; tall: boolean }, out: Pose): Pose {
+  Object.assign(out, rest, { shadow: 0, word: 0, guides: 0 });
+  if (n === 1) {
+    const near = ease((s - 3.7) / 1);
+    return Object.assign(out, {
+      az: -0.72 + 0.26 * ease(s / 4.4), el: 0.44 - 0.14 * near, dist: (portrait ? 25 : 13.4) * (pile.tall ? 1.24 : 1), ty: (pile.tall ? 1.7 : 1.2) - 0.3 * near,
+      sx: portrait ? 0 : 0.34 - 0.66 * near, sy: portrait ? 0.02 + 0.2 * near : 0.02,
+    });
+  }
+  const { done } = packPlan(n);
+  const k = ease((s - done + 0.5) / 1.3);
+  const row = Math.min(n, LOAD);
+  // The camera backs away as the pile behind the row grows.
+  const grown = n > LOAD ? pile.high * Math.min(1, s / done) : 0;
+  const to = (a: number, b: number) => a + (b - a) * k;
+  const far = portrait ? Math.max(pile.wide ? 50 : 27, pile.high * 10) : Math.max(pile.wide ? 23 : 15, pile.high * 4.1);
+  return Object.assign(out, {
+    az: to(portrait ? -0.26 : 0.42 - 0.14 * ease(s / done), -0.46), el: to(portrait ? 0.62 : 0.36, 0.24), dist: to(portrait ? 60 + grown : Math.max(9.5 + row * 4.6, 15 + grown * 2.3), far),
+    ty: to((portrait ? 1.6 : 1.7) + grown * 0.22, pile.high * 0.5), tz: to(portrait ? -3.5 : -1, pile.z), sx: portrait ? 0 : to(0, -0.33), sy: portrait ? to(0.06, 0.325) : to(0.07, 0.02),
   });
-  return out;
 }

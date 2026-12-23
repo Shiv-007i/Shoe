@@ -1,7 +1,7 @@
 import { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { film } from '../clock';
 import { modelOf, wayOf } from '../models';
-import { PACK } from '../stage/story';
+import { MOST, PACK, packPlan, startOf } from '../stage/story';
 import { count, keyOf, nameOf, set, total, useStore } from '../store';
 import { Panel } from './Panel';
 import { Sticker } from './Sticker';
@@ -21,6 +21,16 @@ const CAPTIONS = [
   { t: PACK.lid, text: 'Lid on.' },
   { t: PACK.tape - 0.05, text: 'Taped.' },
 ];
+/** What the big lettering says, `s` seconds into packing `pairs` pairs. */
+function packWords(s: number, pairs: number) {
+  if (pairs === 1) return CAPTIONS.filter((c) => s >= c.t).at(-1)!.text;
+  const shown = Math.min(pairs, MOST);
+  const t = s * packPlan(shown).rate;
+  const taped = Array.from({ length: shown }, (_, i) => i).filter((i) => t >= startOf(i) + PACK.sealed).length;
+  if (!taped) return t < PACK.lid ? 'In you all go.' : 'Lids on.';
+  if (taped < shown) return `${taped} of ${pairs}`;
+  return pairs > shown ? `And ${pairs - shown} more.` : pairs === 2 ? 'Both.' : `All ${pairs}.`;
+}
 
 function Step({ done, title, note, children }: { done: boolean; title: string; note: string; children?: ReactNode }) {
   return (
@@ -38,7 +48,7 @@ function Step({ done, title, note, children }: { done: boolean; title: string; n
   );
 }
 
-function Kick() {
+function Kick({ many }: { many: boolean }) {
   const [state, setState] = useState<'idle' | 'loading' | 'ready' | 'failed'>('idle');
   const [n, setN] = useState(0);
   if (!film.stage) return null;
@@ -55,10 +65,10 @@ function Kick() {
       setState('failed');
     }
   };
-  const says = ['Kick the box', 'Again', 'Harder', 'It did nothing to you', 'Fine. Again'];
+  const says = [many ? 'Kick the pile' : 'Kick the box', 'Again', 'Harder', many ? 'They did nothing to you' : 'It did nothing to you', 'Fine. Again'];
   return (
     <button className="button" onClick={kick} disabled={state === 'failed'}>
-      {state === 'failed' ? 'The box refuses' : state === 'loading' ? 'Lacing up' : says[Math.min(n, says.length - 1)]}
+      {state === 'failed' ? (many ? 'They refuse' : 'The box refuses') : state === 'loading' ? 'Lacing up' : says[Math.min(n, says.length - 1)]}
     </button>
   );
 }
@@ -74,7 +84,7 @@ export function Checkout() {
   const open = panel === 'checkout';
   const lines = order ?? [];
   const finish = useCallback(() => setPhase('end'), []);
-  const s = usePacking(open && phase !== 'form', lines[0], finish);
+  const s = usePacking(open && phase !== 'form', lines, phase === 'end', finish);
   useEffect(() => {
     if (!open) return;
     setPhase('form');
@@ -95,13 +105,13 @@ export function Checkout() {
     else setPhase('pack');
   };
   const pairs = count(lines);
-  const caption = s === null ? null : CAPTIONS.filter((c) => s >= c.t).at(-1);
+  const caption = s === null ? null : packWords(s, pairs);
   return (
     <Panel open={open} label="Checkout" className={`order ${phase === 'form' ? '' : `packed ${phase}`}`}>
       {phase === 'pack' && (
-        <div className="pack-words" style={{ color: lines[0] && wayOf(lines[0].model, lines[0].way).type }}>
+        <div className={`pack-words ${pairs > 1 ? 'many' : ''}`} style={{ color: lines[0] && wayOf(lines[0].model, lines[0].way).type }}>
           <p className="sr" role="status">Packing your order</p>
-          {caption && <b key={caption.text} aria-hidden="true">{caption.text}</b>}
+          {caption && <b key={caption} aria-hidden="true">{caption}</b>}
           <button className="text-button" onClick={finish}>Skip</button>
         </div>
       )}
@@ -110,17 +120,19 @@ export function Checkout() {
           {!film.stage && <img src="./stills/box.webp" alt="" />}
           <div className="slip">
             <p className="to"><small>To</small>{form.name}<br />{form.street}<br />{form.city} {form.pin}</p>
-            {lines.map((l) => (
-              <p key={keyOf(l)}><span>{l.qty} × {nameOf(l)}</span><b>{rupees(total([l]))}</b></p>
-            ))}
+            <div className="slip-lines" role="group" aria-label="What is in it" tabIndex={lines.length > 4 ? 0 : undefined}>
+              {lines.map((l) => (
+                <p key={keyOf(l)}><span>{l.qty} × {nameOf(l)}</span><b>{rupees(total([l]))}</b></p>
+              ))}
+            </div>
             <p><span>{pairs === 1 ? 'One pair, packed' : `${pairs} pairs, packed`}</span><b>{rupees(total(lines))}</b></p>
             <span className="stamp" aria-hidden="true">Coming soon</span>
           </div>
           <h2 ref={endRef} tabIndex={-1}>Payments are coming soon.</h2>
-          <p>It’s packed, taped and going nowhere. This is where the money part goes, and we haven’t built it. Nothing was charged and nothing was sent.</p>
+          <p>{pairs === 1 ? 'It’s packed, taped and going nowhere.' : 'They’re packed, taped and going nowhere.'} This is where the money part goes, and we haven’t built it. Nothing was charged and nothing was sent.</p>
           <div className="buttons">
             <button className="button hot" onClick={() => set({ panel: null })}>Keep looking</button>
-            <Kick />
+            <Kick many={pairs > 1} />
           </div>
           <button className="text-button" onClick={() => setPhase('form')}>Change something</button>
         </div>

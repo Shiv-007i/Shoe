@@ -101,6 +101,7 @@ test('the shop is its own page, and Back returns to the film where it was left',
   await expect(page).toHaveTitle(/treat your feet/);
   await expect(page.getByRole('heading', { name: 'Treat your feet' })).toBeFocused();
   await expect(page.locator('main')).toBeHidden();
+  await expect(page.locator('.end-2d button')).toHaveText(['Pick a pair']);
   await poster(page, 'SKID-02');
   await page.goBack();
   await expect(page.locator('#shop')).toHaveCount(0);
@@ -428,20 +429,89 @@ test('checkout: the checklist, the packing, and an honest ending', async ({ page
   await expect(order.getByText('A PIN code has 6 digits.')).toBeVisible();
   await order.getByLabel('PIN code').fill('400001');
   await expect(order.locator('.checklist .done')).toHaveCount(3);
+  await noteWords(page);
   expect(await order.locator('input[autocomplete^="cc-"], input[type="password"]').count()).toBe(0);
   await order.getByRole('button', { name: 'Buy now' }).click();
   await expect(page.locator('html')).toHaveClass(/packing/);
-  for (const says of ['In you go.', 'Tucked in.', 'Lid on.', 'Taped.']) await expect(order.locator('.pack-words b')).toHaveText(says);
-  await expect(order.getByRole('heading', { name: 'Payments are coming soon.' })).toBeFocused();
+  await expect(order.getByRole('heading', { name: 'Payments are coming soon.' })).toBeFocused({ timeout: 12000 });
+  expect(await words(page)).toEqual(['In you all go.', 'Lids on.', '1 of 2', 'Both.']);
   await expect(order.locator('.slip')).toContainText('2 pairs, packed');
   await expect(order.locator('.slip')).toContainText('₹10,998');
-  await order.getByRole('button', { name: 'Kick the box' }).click();
+  await order.getByRole('button', { name: 'Kick the pile' }).click();
   await expect(order.getByRole('button', { name: 'Again' })).toBeVisible();
   await order.getByRole('button', { name: 'Keep looking' }).click();
   await expect(order).toBeHidden();
   await expect(page.locator('html')).not.toHaveClass(/packing/);
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('Test Person');
   expect(errors).toEqual([]);
+});
+
+/** Writes down every caption the packing shows. Some are up for a third of a second. */
+const noteWords = (page: Page) =>
+  page.evaluate(() => {
+    const said: string[] = [];
+    Object.assign(window, { said });
+    new MutationObserver(() => {
+      const b = document.querySelector('.pack-words b')?.textContent;
+      if (b && b !== said.at(-1)) said.push(b);
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+const words = (page: Page) => page.evaluate(() => (window as unknown as { said: string[] }).said);
+
+/** Opens the checkout for a bag with these pairs in it, and buys. */
+const buyBag = async (page: Page, lines: { model: string; way: string; size: number; qty: number }[]) => {
+  await page.addInitScript((l) => localStorage.setItem('offstep-bag', JSON.stringify(l)), lines);
+  const errors = await open(page);
+  await page.getByRole('button', { name: /^Bag/ }).click();
+  await page.getByRole('button', { name: 'Check out' }).click();
+  const order = page.getByRole('dialog', { name: 'Checkout' });
+  await order.getByRole('checkbox').check();
+  await fillDoor(order);
+  await noteWords(page);
+  await order.getByRole('button', { name: 'Buy now' }).click();
+  return { order, errors };
+};
+const EIGHT = ['shift', 'skid', 'stomp', 'slip', 'snap', 'scout', 'spike', 'siesta'];
+
+test('six pairs take turns: four boxes, then two more, then one pile', async ({ page }) => {
+  const { order, errors } = await buyBag(page, EIGHT.slice(0, 6).map((model) => ({ model, way: '01', size: 7, qty: 1 })));
+  await expect(order.getByRole('heading', { name: 'Payments are coming soon.' })).toBeFocused({ timeout: 15000 });
+  expect(await words(page)).toEqual(['In you all go.', 'Lids on.', '1 of 6', '2 of 6', '3 of 6', '4 of 6', '5 of 6', 'All 6.']);
+  // The receipt lists all six, and the buttons under it stay in view.
+  await expect(order.locator('.slip-lines p')).toHaveCount(6);
+  await expect(order.getByRole('button', { name: 'Kick the pile' })).toBeInViewport({ ratio: 1 });
+  await page.waitForTimeout(1300);
+  const pile = await page.screenshot({ style: ONLY_3D });
+  await order.getByRole('button', { name: 'Kick the pile' }).click();
+  await expect(order.getByRole('button', { name: 'Again' })).toBeVisible();
+  await page.waitForTimeout(700);
+  expect(await changed(page, pile, await page.screenshot({ style: ONLY_3D }))).toBeGreaterThan(0.02);
+  expect(errors).toEqual([]);
+});
+
+test('a huge order shows a full pile, counts the rest, and is quick', async ({ page }) => {
+  const { order, errors } = await buyBag(page, EIGHT.map((model) => ({ model, way: '02', size: 9, qty: 5 })));
+  const start = Date.now();
+  await expect.poll(() => words(page), { timeout: 16000 }).toContain('And 20 more.');
+  await expect(order.locator('.slip')).toContainText('40 pairs, packed');
+  expect(Date.now() - start).toBeLessThan(16000);
+  expect(errors).toEqual([]);
+});
+
+test('skipping a long packing jumps to the finished pile', async ({ page }) => {
+  const { order } = await buyBag(page, EIGHT.map((model) => ({ model, way: '01', size: 8, qty: 1 })));
+  await page.waitForTimeout(1500);
+  await order.getByRole('button', { name: 'Skip' }).click();
+  await page.waitForTimeout(2000);
+  const a = await page.screenshot({ style: ONLY_3D });
+  await page.waitForTimeout(1500);
+  expect(await changed(page, a, await page.screenshot({ style: ONLY_3D })), 'boxes are still being packed').toBeLessThan(0.0002);
+});
+
+test('one pair still gets its own close-up', async ({ page }) => {
+  const { order } = await buyBag(page, [{ model: 'snap', way: '01', size: 8, qty: 1 }]);
+  await expect(order.getByRole('button', { name: 'Kick the box' })).toBeVisible({ timeout: 9000 });
+  expect(await words(page)).toEqual(['In you go.', 'Tucked in.', 'Lid on.', 'Taped.']);
 });
 
 test('the packing can be skipped, and leaving puts the film back', async ({ page }) => {

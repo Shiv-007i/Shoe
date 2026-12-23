@@ -66,7 +66,7 @@ function Poster({ m, i, live, flat, see, onFocus }: PosterProps) {
 }
 
 /** The shop: a page of its own, and completely flat. */
-export function Shop({ flat, see, back }: { flat: boolean; see: () => void; back: () => void }) {
+export function Shop({ flat, see }: { flat: boolean; see: () => void }) {
   const wall = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLElement>(null);
   const [now, setNow] = useState(-1);
@@ -149,7 +149,6 @@ export function Shop({ flat, see, back }: { flat: boolean; see: () => void; back
         <h2>Your old pair knows.</h2>
         <div className="end-row">
           <button className="button dark" onClick={() => goto(0)}>Pick a pair</button>
-          <button className="button" onClick={back}>{flat ? 'Back to the start' : 'Back into 3D'}</button>
         </div>
         <p className="small">
           OFFSTEP is a made-up brand and this is a demo. Nothing here can be bought and no card is ever asked for. Every shoe is made in code: the 3D ones, and the flat ones printed from them.{' '}

@@ -6,7 +6,7 @@ A site for eight sneakers that don't exist.
 
 ![The slash crossing the shoe](public/stills/cut.webp)
 
-OFFSTEP is a fictional brand and this is a demo. The bag and the checkout checklist work, and your order gets packed into its box, but payment stops at "coming soon". It never asks for a card, and delivery details are never saved or sent.
+OFFSTEP is a fictional brand and this is a demo. The bag and the checkout checklist work, and your order gets packed, one box for every pair, but payment stops at "coming soon". It never asks for a card, and delivery details are never saved or sent.
 
 ## Run it
 
@@ -40,7 +40,8 @@ No Blender, no downloaded models, no photos. Everything is code.
 | `src/Intro.tsx` | The opening, which is also the loader. It marches in time until the shoe is ready. Long on the first visit, short after that. |
 | `src/Bubble.ts` | The drop of ink that opens the shop and drains back into its button |
 | `src/shop/Shop.tsx`, `Art.tsx` | The flat shop: one living poster per shoe |
-| `src/stage/kick.ts` | The one place with physics. It loads only if you kick the box. |
+| `src/stage/packing.ts` | The checkout. Every pair gets its own box: up to four are packed side by side, bigger orders take turns, and finished boxes jump onto a pile |
+| `src/stage/kick.ts` | The one place with physics. It loads only if you kick the pile. |
 | `src/shop/` | Product panel, bag, size guide, checkout checklist |
 | `tools/stills.mjs` | Prints the flat art: two poses of every shoe, three hand-drawn wobbles of each (`npm run stills`, with the dev server on port 5188: `npx vite --port 5188`) |
 

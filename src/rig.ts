@@ -26,7 +26,7 @@ Object.assign(window, {
     stage.input.t = t.startsWith('p') ? 0 : +t;
     stage.input.peel = peel;
     await Promise.all([...LINEUP, model].map((m) => stage.fetchModel(m)));
-    stage.input.parcel = { model, way };
+    stage.pack([{ model, way }]);
     await stage.wear(model, { ...stage.outfit, [model]: way }, true);
     stage.redraw();
     stage.frame(1);

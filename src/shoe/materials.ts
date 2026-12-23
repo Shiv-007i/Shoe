@@ -79,16 +79,19 @@ export interface ShoeMaterials {
   cut: CutUniforms;
 }
 
+/** Every shoe is cut from the same few cloths, however many sets of colours there are. */
+const makeTextures = (size: number) => ({
+  knit: weave(size, knitHeight, 2.6),
+  nap: weave(size, napHeight, 1.7),
+  grain: weave(size, grainHeight, 1.6),
+  foam: weave(size, foamHeight, 1.4),
+  cloth: weave(size, clothHeight, 1.2),
+  flow: weave(size, flowHeight, 9),
+});
+let textures: ReturnType<typeof makeTextures> | undefined;
+
 export function makeMaterials(lite = false): ShoeMaterials {
-  const size = lite ? 256 : 512;
-  const maps = {
-    knit: weave(size, knitHeight, 2.6),
-    nap: weave(size, napHeight, 1.7),
-    grain: weave(size, grainHeight, 1.6),
-    foam: weave(size, foamHeight, 1.4),
-    cloth: weave(size, clothHeight, 1.2),
-    flow: weave(size, flowHeight, 9),
-  };
+  const maps = (textures ??= makeTextures(lite ? 256 : 512));
   const cut: CutUniforms = { uSweep: { value: new Vector4(1, 0, 0, 0) }, uRes: { value: new Vector2(1, 1) } };
   type Look = { map?: keyof typeof maps; tile?: number; bump?: number; cavity?: number; rough: number; sheen?: number; coat?: number; glow?: number; tone?: string };
   const looks: Record<string, Look> = {

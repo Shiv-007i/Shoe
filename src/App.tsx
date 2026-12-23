@@ -239,7 +239,7 @@ export function App() {
         </Safety>
       )}
       <Scenes flat={flat} toFilm={toFilm} toShop={toShop} />
-      {inShop && <Shop flat={flat} see={() => toFilm('buy', at.buyHold + 0.25)} back={explore} />}
+      {inShop && <Shop flat={flat} see={() => toFilm('buy', at.buyHold + 0.25)} />}
       {!flat && !inShop && <CastRail toFilm={toFilm} />}
       {!flat && <Tapes />}
       {!flat && <div className="wipe" ref={wipe} aria-hidden="true" />}
