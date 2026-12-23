@@ -207,11 +207,11 @@ const settle = (x: number, size: number) => (x > 0 ? size * Math.exp(-x * 9) * M
 const MOVES: Record<ModelId, (s: number) => Partial<Move>> = {
   // Runs on the spot.
   shift: (s) => ({ y: 0.16 * Math.abs(Math.sin((s * TAU) / 1.1)), pitch: -0.2 * Math.sin((s * TAU) / 1.1), squash: 0.03 * Math.cos((s * TAU) / 0.55) }),
-  // Crouches, kickflips, lands it.
+  // Crouches, pops a small ollie, lands it.
   skid: (s) => {
     const u = s % 2.9;
     const h = Math.min(1, Math.max(0, (u - 0.45) / 0.85));
-    return { y: 1.15 * hop(h), roll: -TAU * ease(h), pitch: -0.4 * Math.sin(h * Math.PI), squash: 0.1 * Math.sin(Math.min(1, u / 0.45) * Math.PI) + settle(u - 1.3, 0.13) };
+    return { y: 1.15 * hop(h), roll: -0.4 * Math.sin(h * Math.PI), pitch: -0.4 * Math.sin(h * Math.PI), squash: 0.1 * Math.sin(Math.min(1, u / 0.45) * Math.PI) + settle(u - 1.3, 0.13) };
   },
   // Goes up slowly. Comes down all at once.
   stomp: (s) => {
@@ -234,16 +234,22 @@ const MOVES: Record<ModelId, (s: number) => Partial<Move>> = {
     const u = (s % 1.5) / 1.5;
     return { y: 0.3 + 0.2 * hop(ease(u)), pitch: -0.3 - 0.14 * Math.sin(ease(u) * TAU), roll: 0.05 * Math.sin((s * TAU) / 3) };
   },
-  // Winds up, then spins on its teeth.
+  // Rises on its teeth and turns to show both sides.
   spike: (s) => {
     const u = s % 3.4;
     const k = ease((u - 0.5) / 1.7);
-    return { y: 0.4 * hop(k), turn: TAU * 2 * k - 0.35 * Math.sin(Math.min(1, u / 0.5) * Math.PI), pitch: -0.16 * hop(k), squash: settle(u - 2.2, 0.05) };
+    return { y: 0.4 * hop(k), turn: 0.9 * Math.sin(k * TAU), pitch: -0.16 * hop(k), squash: settle(u - 2.2, 0.05) };
   },
   // Breathes. Nods off.
   siesta: (s) => ({ pitch: 0.07 * Math.sin((s * TAU) / 5), roll: 0.16 * Math.sin((s * TAU) / 5 + 0.6), y: 0.09 + 0.05 * Math.sin((s * TAU) / 5), squash: 0.035 * Math.sin((s * TAU) / 2.5) }),
 };
-export const moveAt = (model: ModelId, s: number): Move => ({ y: 0, roll: 0, pitch: 0, turn: 0, squash: 0, shake: 0, ...MOVES[model](s) });
+/** How big and how fast the moves are. 1 is full size; the shoes should be alive, not restless. */
+const CALM = { size: 0.42, speed: 0.72 };
+export function moveAt(model: ModelId, s: number): Move {
+  const m: Move = { y: 0, roll: 0, pitch: 0, turn: 0, squash: 0, shake: 0, ...MOVES[model](s * CALM.speed) };
+  for (const k of Object.keys(m) as (keyof Move)[]) m[k] *= CALM.size;
+  return m;
+}
 /** How much of its move a shoe is allowed at this point in the story. */
 export const energyAt = (t: number) => (t < at.apart ? ease((t - at.real + 0.4) / 0.5) * ease((at.apart - t) / 0.3) : ease((t - at.line - 0.2) / 0.3) * ease((at.buy + 0.4 - t) / 0.4));
 

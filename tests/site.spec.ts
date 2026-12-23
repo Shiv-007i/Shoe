@@ -1,6 +1,6 @@
 import { Locator, Page, expect, test } from '@playwright/test';
 import { airAt } from '../src/stage/air';
-import { at, poseAt } from '../src/stage/story';
+import { LINEUP, at, moveAt, poseAt } from '../src/stage/story';
 
 const END = 25.7;
 /** Compare the picture alone: the words around it have their own timing. */
@@ -81,6 +81,23 @@ test('the air is full around every shoe, and clears where it would be in the way
   for (const t of [0, 2, at.soleHold, at.line + 1, at.buy - 0.2, at.buyHold]) expect(airAt(t), `${t}`).toBeGreaterThan(0.95);
   // The parts and their notes, the close-ups, and the flat print stay as they are.
   for (const t of [at.apartHold, at.mesh, at.tpu, at.print, at.end]) expect(airAt(t), `${t}`).toBeLessThan(0.001);
+});
+
+test('every shoe moves, gently and without jumps', () => {
+  for (const id of ['shift' as const, ...LINEUP]) {
+    let last = moveAt(id, 0);
+    let most = 0;
+    for (let s = 1 / 60; s < 12; s += 1 / 60) {
+      const m = moveAt(id, s);
+      most = Math.max(most, Math.abs(m.y) + Math.abs(m.pitch) + Math.abs(m.roll) + Math.abs(m.turn));
+      for (const k of ['y', 'roll', 'pitch', 'turn'] as const) {
+        expect(Math.abs(m[k]), `${id} ${k} is too big`).toBeLessThan(0.5);
+        expect(Math.abs(m[k] - last[k]), `${id} ${k} jumps`).toBeLessThan(0.12);
+      }
+      last = m;
+    }
+    expect(most, `${id} stands still`).toBeGreaterThan(0.05);
+  }
 });
 
 test('OFFSTEP has left before Move different arrives', async ({ page }) => {
