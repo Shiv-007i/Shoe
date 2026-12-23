@@ -99,7 +99,9 @@ const rest: Pose = {
 const wide: Key[] = [
   { t: at.draw, az: -0.34, el: 0.16, dist: 6.9, sx: 0.15, sy: -0.08, pitch: 0.0, word: 1, wx: 0, wy: 0.2, ww: 1.78 },
   { t: at.cut, az: -0.34, guides: 1 },
-  { t: at.real - 0.35, word: 1 },
+  // OFFSTEP is gone before "Move different." lands on the same spot.
+  { t: at.real - 0.8, word: 1 },
+  { t: at.real - 0.4, word: 0 },
   { t: at.real, az: -0.7, el: 0.24, dist: 6.5, sx: 0.27, sy: -0.02, y: 0.12, pitch: -0.13, word: 0, wy: 0.2, ww: 1.78, guides: 0 },
   { t: at.apart, az: -0.62, y: 0.12, pitch: -0.13, apart: 0, word: 0, sx: 0.27 },
   { t: at.apartHold, az: -0.32, el: 0.24, dist: 11.6, ty: 1.16, sx: 0.04, sy: -0.035, y: 0, pitch: 0, apart: 1, shadow: 0.7 },

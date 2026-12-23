@@ -171,7 +171,7 @@ export function Scenes({ flat, toFilm, toShop }: { flat: boolean; toFilm: (id: s
         {!flat && <p className="hand cue" aria-hidden="true">scroll, don’t blink</p>}
       </Scene>
 
-      <Scene id="real" from={at.cut} to={at.apart} on={at.real - 0.45} off={at.apart + 0.05} flat={flat} still="./stills/real.webp" className="w-orange">
+      <Scene id="real" from={at.cut} to={at.apart} on={at.real - 0.38} off={at.apart + 0.05} flat={flat} still="./stills/real.webp" className="w-orange">
         <div className="shout">
           <h2 tabIndex={-1}><span>Move</span> <span>different.</span></h2>
           <p>Everybody has a rhythm. This is for the people who land half a beat after it, and look better for it.</p>

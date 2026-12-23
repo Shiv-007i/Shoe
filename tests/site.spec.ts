@@ -1,4 +1,5 @@
 import { Locator, Page, expect, test } from '@playwright/test';
+import { poseAt } from '../src/stage/story';
 
 const END = 25.7;
 /** Compare the picture alone: the words around it have their own timing. */
@@ -73,6 +74,18 @@ test('the story plays, and plays back the same', async ({ page }) => {
   }
   expect(new Set(seen.map((b) => b.length)).size).toBe(times.length);
   expect(errors).toEqual([]);
+});
+
+test('OFFSTEP has left before Move different arrives', async ({ page }) => {
+  await open(page);
+  let met = false;
+  for (let t = 1.2; t < 2.6; t += 0.06) {
+    await go(page, t, 60);
+    if (!(await page.locator('#real').evaluate((e) => e.classList.contains('on')))) continue;
+    met = true;
+    expect(poseAt(t, false).word, `both headlines at ${t.toFixed(2)}`).toBeLessThan(0.02);
+  }
+  expect(met).toBe(true);
 });
 
 test('the opening plays, can be hurried, and is short the second time', async ({ page }) => {
@@ -288,10 +301,9 @@ test('a picked shoe turns up even if its first download fails', async ({ page })
   const empty = await shot();
   bad = false;
   await expect.poll(() => asked, { timeout: 9000 }).toBeGreaterThan(1);
-  await page.waitForTimeout(1500);
-  const spike = await shot();
-  expect(await changed(page, shift, spike)).toBeGreaterThan(0.03);
-  expect(await changed(page, empty, spike)).toBeGreaterThan(0.03);
+  // Unpacking takes longer on a busy computer, so wait for the shoe and not for the clock.
+  await expect.poll(async () => changed(page, empty, await shot()), { timeout: 15000 }).toBeGreaterThan(0.03);
+  expect(await changed(page, shift, await shot())).toBeGreaterThan(0.03);
 });
 
 test('two tabs share one bag', async ({ page, context }) => {
