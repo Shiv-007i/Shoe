@@ -4,6 +4,7 @@ build/
 .next/
 .vercel/
 *.log
+graphify-out/
 .env
 .env.*
 !.env.example
