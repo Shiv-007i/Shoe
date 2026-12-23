@@ -1,10 +1,14 @@
 import { Component, ReactNode, Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { burst, drain } from './Bubble';
 import { Intro } from './Intro';
+import { CastRail } from './Lineup';
 import { Mark, Wordmark } from './Mark';
 import { Scenes } from './Scenes';
 import { Tapes } from './Tapes';
 import { film } from './clock';
+import { MODELS, ModelId } from './models';
+import { Page, href, read } from './route';
 import { Bag } from './shop/Bag';
 import { Checkout } from './shop/Checkout';
 import { Shop } from './shop/Shop';
@@ -21,6 +25,11 @@ const canFilm = () => {
   } catch {
     return false;
   }
+};
+/** Posters are pasted over each other as you scroll, so their place is counted, not measured. */
+const posterY = (shoe: ModelId) => {
+  const wall = document.querySelector<HTMLElement>('.wall')!;
+  return wall.offsetTop + MODELS.findIndex((m) => m.id === shoe) * (wall.firstElementChild as HTMLElement).offsetHeight;
 };
 /** `?steady` holds every idle movement still and skips the opening. The tests use it. */
 const steady = new URLSearchParams(location.search).has('steady');
@@ -41,12 +50,14 @@ class Safety extends Component<{ onFail: () => void; children: ReactNode }> {
 export function App() {
   const [flat, setFlat] = useState(() => !canFilm());
   const [ready, setReady] = useState(flat);
-  const [inShop, setInShop] = useState(false);
+  const [page, setPage] = useState(read);
+  const [opened, setOpened] = useState(false);
+  if (!opened && film.away !== (page.name === 'shop')) film.away = page.name === 'shop';
   const { bag, panel } = useStore();
   const wipe = useRef<HTMLDivElement>(null);
   const shopButton = useRef<HTMLButtonElement>(null);
   const busy = useRef(false);
-  /** Where the visitor left the film, so Explore picks up from there. */
+  /** How far down the film the visitor was when they left it. */
   const left = useRef(0);
 
   useEffect(() => {
@@ -65,16 +76,11 @@ export function App() {
     film.listeners.add(f);
     return () => void film.listeners.delete(f);
   }, []);
+  const inShop = page.name === 'shop';
   useEffect(() => {
-    const f = () => {
-      const shop = document.getElementById('shop')!.getBoundingClientRect().top < innerHeight * 0.5;
-      setInShop(shop);
-      if (!shop && !busy.current) left.current = Math.min(at.end, scrollY / film.screen());
-    };
-    f();
-    addEventListener('scroll', f, { passive: true });
-    return () => removeEventListener('scroll', f);
-  }, []);
+    document.title = inShop ? 'The OFFSTEP shop: treat your feet' : 'OFFSTEP: Move different';
+    document.documentElement.classList.toggle('in-shop-page', inShop);
+  }, [inShop]);
   // The page behind an open panel stays put.
   useEffect(() => {
     if (panel) film.lenis?.stop();
@@ -93,69 +99,93 @@ export function App() {
   };
   const focus = (el: HTMLElement) => el.querySelector<HTMLElement>('h1, h2, h3')?.focus({ preventScroll: true });
 
-  const toShop = useCallback(
-    () =>
-      only(async () => {
-        const shop = document.getElementById('shop')!;
-        const top = shop.querySelector('.shop-top')!;
-        const land = () => {
-          const y = shop.getBoundingClientRect().top + scrollY;
-          if (film.lenis) film.lenis.scrollTo(y, { immediate: true, force: true });
-          else scrollTo(0, y);
-          focus(shop);
-        };
-        if (flat) return land();
-        // Already there: just walk back to the entrance.
-        if (shop.getBoundingClientRect().top <= 0) return film.lenis?.scrollTo(shop.getBoundingClientRect().top + scrollY, { duration: 0.9 });
-        top.classList.remove('built');
-        await burst(shopButton.current!, () => {
-          land();
-          // Now the shop prints itself, one ink at a time.
-          requestAnimationFrame(() => top.classList.add('built'));
+  /** Swaps the page behind the paint, and puts each page back where it was left. */
+  const show = (p: Page) => {
+    if (!film.away) left.current = scrollY;
+    film.away = p.name === 'shop';
+    flushSync(() => setPage(p));
+    film.lenis?.resize();
+    let y = p.name === 'film' ? left.current : 0;
+    if (p.shoe) y = posterY(p.shoe);
+    if (film.lenis) film.lenis.scrollTo(y, { immediate: true, force: true });
+    scrollTo(0, y);
+  };
+  /** The bubble plays both ways, whether a button, the Back key or a link started it. */
+  const travel = (p: Page, land?: () => void) =>
+    only(async () => {
+      const go = () => {
+        show(p);
+        land?.();
+        const el = document.getElementById(p.name === 'shop' ? (p.shoe ? `shop-${p.shoe}` : 'shop') : 'draw');
+        if (p.name === 'shop' && el) focus(el);
+      };
+      if (flat || (p.name === 'shop') === film.away) return go();
+      if (p.name === 'shop')
+        return burst(shopButton.current!, () => {
+          go();
+          requestAnimationFrame(() => document.querySelector('.shop-top')?.classList.add('built'));
         });
-      }),
-    [flat],
-  );
+      const shop = document.getElementById('shop')!;
+      const poster = [...shop.querySelectorAll<HTMLElement>('.poster')].filter((e) => e.getBoundingClientRect().top < innerHeight * 0.4).at(-1);
+      const color = poster && shop.querySelector('.end-2d')!.getBoundingClientRect().top > innerHeight * 0.5 ? getComputedStyle(poster).backgroundColor : SHOP;
+      shop.classList.add('fold');
+      await new Promise((f) => setTimeout(f, 300));
+      await drain(shopButton.current!, color, go);
+    });
+  const moves = useRef(travel);
+  moves.current = travel;
+  useEffect(() => {
+    history.scrollRestoration = 'manual';
+    // A link can open the shop straight on one shoe.
+    if (page.shoe) scrollTo(0, posterY(page.shoe));
+    const f = () => void moves.current(read());
+    addEventListener('popstate', f);
+    return () => removeEventListener('popstate', f);
+  }, []);
 
-  /** Menu links cut straight to a scene. They never fast-forward the story. */
+  const toShop = useCallback((shoe?: ModelId) => {
+    const p: Page = { name: 'shop', shoe };
+    if (film.away && !shoe) return void film.lenis?.scrollTo(0, { duration: 0.9 });
+    history.pushState({ inside: true }, '', href(p));
+    void moves.current(p);
+  }, []);
   const toFilm = useCallback(
-    (id: string, t: number) =>
-      only(async () => {
+    (id: string, t: number) => {
+      const land = () => {
         const target = document.getElementById(id)!;
-        const land = () => {
-          if (flat) target.scrollIntoView();
-          else film.to(t);
-          focus(target);
-        };
-        if (flat) return land();
-        const shop = document.getElementById('shop')!;
-        if (shop.getBoundingClientRect().top < innerHeight * 0.5) {
-          // The shop folds itself up, then its colour drains back into the button.
-          const poster = [...shop.querySelectorAll<HTMLElement>('.poster')].filter((p) => p.getBoundingClientRect().top < innerHeight * 0.4).at(-1);
-          const color = poster && shop.querySelector('.end-2d')!.getBoundingClientRect().top > innerHeight * 0.5 ? getComputedStyle(poster).backgroundColor : SHOP;
-          shop.classList.add('fold');
-          await new Promise((r) => setTimeout(r, 300));
-          await drain(shopButton.current!, color, () => {
-            land();
-            shop.classList.remove('fold');
-          });
-          return;
-        }
+        if (flat) target.scrollIntoView();
+        else film.to(t);
+        focus(target);
+      };
+      if (film.away) {
+        history.pushState({ inside: true }, '', href({ name: 'film' }));
+        return void moves.current({ name: 'film' }, land);
+      }
+      if (flat) return land();
+      void only(async () => {
         const el = wipe.current!;
         const move = (from: string, to: string) =>
           el.animate({ transform: [`translateX(${from}) skewX(-20deg)`, `translateX(${to}) skewX(-20deg)`] }, { duration: 380, easing: 'cubic-bezier(.6,0,.3,1)', fill: 'forwards' }).finished;
         await move('130%', '0%');
         land();
-        await new Promise((r) => setTimeout(r, 90));
+        await new Promise((f) => setTimeout(f, 90));
         await move('0%', '-130%');
-      }),
+      });
+    },
     [flat],
   );
+  /** Back to the film where it was left: the same thing the browser's Back button does. */
+  const explore = () => {
+    if (!film.away) return toFilm('draw', 0);
+    if (history.state?.inside) return history.back();
+    history.pushState({ inside: true }, '', href({ name: 'film' }));
+    void moves.current({ name: 'film' });
+  };
 
   const n = count(bag);
   return (
     <>
-      <a className="skip" href="#shop" onClick={(e) => (e.preventDefault(), toShop())}>
+      <a className="skip" href="#/shop" onClick={(e) => (e.preventDefault(), toShop())}>
         Skip to the shop
       </a>
       <header className={`top ${inShop ? 'in-shop' : ''}`}>
@@ -164,11 +194,11 @@ export function App() {
           <Wordmark />
         </button>
         <nav aria-label="Main">
-          <button aria-current={!inShop} onClick={() => toFilm('draw', inShop ? left.current : 0)}>
+          <button aria-current={!inShop} onClick={explore}>
             Explore <sup aria-hidden="true">3D</sup>
           </button>
-          <button className="nav-far" onClick={() => toFilm('colors', at.colorsHold + 0.2)}>Try one on</button>
-          <button className="to-shop" ref={shopButton} aria-current={inShop} onClick={toShop}>
+          <button className="nav-far" onClick={() => toFilm('buy', at.buyHold + 0.25)}>Try one on</button>
+          <button className="to-shop" ref={shopButton} aria-current={inShop} onClick={() => toShop()}>
             <i aria-hidden="true" /> Shop <sup aria-hidden="true">2D</sup>
           </button>
           <button className="bag-button" onClick={() => set({ panel: 'bag' })} aria-label={`Bag, ${n} ${n === 1 ? 'pair' : 'pairs'}`}>
@@ -191,10 +221,17 @@ export function App() {
         </Safety>
       )}
       <Scenes flat={flat} toFilm={toFilm} toShop={toShop} />
-      <Shop flat={flat} see={() => toFilm('buy', at.buyHold + 0.25)} back={() => toFilm('draw', 0)} />
+      {inShop && <Shop flat={flat} see={() => toFilm('buy', at.buyHold + 0.25)} back={explore} />}
+      {!flat && !inShop && <CastRail toFilm={toFilm} />}
       {!flat && <Tapes />}
       {!flat && <div className="wipe" ref={wipe} aria-hidden="true" />}
-      {!flat && !steady && <Intro ready={ready} onDone={() => film.stage?.open()} />}
+      {!flat && !steady && !inShop && !opened && (
+        <Intro
+          ready={ready}
+          onDone={() => film.stage?.open()}
+          onGone={() => setOpened(true)}
+        />
+      )}
       {(flat || steady) && <div className={`loader ${ready ? 'gone' : ''}`} aria-hidden={ready} role="status">Loading</div>}
       <Bag toShop={toShop} />
       <SizeGuide />

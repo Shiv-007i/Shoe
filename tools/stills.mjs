@@ -34,7 +34,7 @@ const stickers = async (model) => {
     save(`flat-${model}-${way}`, await page.evaluate(async ([m, y]) => {
       const c = document.querySelector('canvas');
       const d = Object.assign(document.createElement('canvas'), { width: 800, height: 540 * 6 });
-      const tall = m === 'stomp';
+      const tall = m === 'stomp' || m === 'scout';
       const base = { az: -0.3, el: 0.1, dist: tall ? 8.7 : 7.1, tx: 0.02, ty: tall ? 1.22 : 0.82 };
       const poses = [base, { ...base, az: -0.5, pitch: -0.3, y: 0, ty: base.ty + 0.02, dist: base.dist * 1.06 }];
       for (let i = 0; i < 6; i++) {
@@ -44,6 +44,6 @@ const stickers = async (model) => {
       return d.toDataURL('image/webp', 0.8);
     }, [model, way]));
 };
-await Promise.all([!only && film(), ...['shift', 'skid', 'stomp', 'slip'].filter((m) => !only || m === only).map(stickers)]);
+await Promise.all([!only && film(), ...['shift', 'skid', 'stomp', 'slip', 'spring', 'scout', 'spike', 'siesta'].filter((m) => !only || m === only).map(stickers)]);
 await browser.close();
 console.log('printed');

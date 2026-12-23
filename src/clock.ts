@@ -8,6 +8,8 @@ export const film = {
   peel: 0.3,
   /** Seconds into the packing scene, or null. */
   pack: null as number | null,
+  /** True while the shop page is showing: the film waits where it was left. */
+  away: false,
   stage: null as Stage | null,
   lenis: null as Lenis | null,
   listeners: new Set<(t: number) => void>(),

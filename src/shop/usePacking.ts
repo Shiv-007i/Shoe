@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { film } from '../clock';
 import { PACK } from '../stage/story';
-import { Line, get } from '../store';
+import type { Line } from '../store';
 
 /**
  * Runs the packing scene on the 3D stage behind the checkout.
@@ -27,9 +27,10 @@ export function usePacking(on: boolean, first: Line | undefined, onEnd: () => vo
       if (film.pack < PACK.done + 1) raf = requestAnimationFrame(tick);
     };
     stage
-      .wear(first.model, first.way, true)
+      .fetchModel(first.model)
       .then(() => {
         if (gone) return;
+        stage.input.parcel = { model: first.model, way: first.way };
         film.pack = 0;
         root.add('packing');
         raf = requestAnimationFrame(tick);
@@ -41,8 +42,6 @@ export function usePacking(on: boolean, first: Line | undefined, onEnd: () => vo
       root.remove('packing');
       film.pack = null;
       setS(null);
-      // Put the visitor's own choice back on the stand.
-      void stage.wear(get().model, get().way, true).catch(() => {});
     };
   }, [on]);
   return s;

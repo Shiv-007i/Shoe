@@ -132,8 +132,8 @@ nav button:hover { background: var(--hot); color: var(--ink); }
 .ways input:checked + .chip { box-shadow: 0 0 0 3px var(--paper), 0 0 0 6.5px var(--ink); translate: 0 -4px; }
 .ways input:focus-visible + .chip, .sizes input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 9px; }
 
-.product { position: absolute; right: var(--pad); top: 50%; transform: translateY(-48%); width: min(400px, 34vw); display: grid; gap: 18px; }
-.product h2 { font-size: clamp(40px, 4.6vw, 72px); font-stretch: 125%; white-space: nowrap; }
+.product { grid-template-columns: minmax(0, 1fr); position: absolute; right: var(--pad); top: 50%; transform: translateY(-48%); width: min(400px, 34vw); display: grid; gap: 18px; }
+.product h2 { font-size: min(50px, 3.3vw); font-stretch: 125%; white-space: nowrap; }
 .price { font-size: 27px; font-weight: 750; }
 .price span { font-size: 16px; font-weight: 500; margin-left: 8px; }
 .sizes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; }
@@ -148,7 +148,7 @@ nav button:hover { background: var(--hot); color: var(--ink); }
 .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .buttons .button { padding: 0 8px; white-space: nowrap; }
 
-.peel { position: absolute; left: 17vw; bottom: clamp(20px, 6vh, 64px); width: min(360px, 34vw); display: grid; gap: 2px; }
+.peel { position: absolute; left: 17vw; bottom: 142px; width: min(360px, 34vw); display: grid; gap: 2px; }
 .peel input { appearance: none; width: 100%; height: 44px; background: none; cursor: ew-resize; direction: ltr; }
 .peel input::-webkit-slider-runnable-track { height: 3px; background: var(--ink); }
 .peel input::-moz-range-track { height: 3px; background: var(--ink); }
@@ -205,36 +205,24 @@ nav [aria-current='true'] { box-shadow: inset 0 -4px 0 var(--hot); }
 .live .sticker, .shelf .sticker { animation: boil 0.54s step-end infinite; }
 @keyframes boil { 0% { background-position-y: 0%; } 33% { background-position-y: 20%; } 66% { background-position-y: 40%; } }
 @keyframes boil-up { 0% { background-position-y: 60%; } 33% { background-position-y: 80%; } 66% { background-position-y: 100%; } }
-.models { display: flex; flex-wrap: wrap; gap: 6px 16px; }
-.models label { position: relative; cursor: pointer; }
-.models input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.models span { display: block; padding: 9px 2px; font: var(--display); font-stretch: 120%; font-size: 17px; letter-spacing: -0.02em; opacity: 0.74; transition: opacity 0.2s, translate 0.35s var(--land); }
-.product .models { flex-wrap: nowrap; justify-content: space-between; gap: 0; }
-.product .models span { font-size: clamp(12px, 1.02vw, 15px); font-stretch: 110%; }
-.models input:hover + span { opacity: 1; }
-.models input:checked + span { opacity: 1; translate: 0 -3px; box-shadow: 0 5px 0 -1px var(--hot); }
-.models input:focus-visible + span { outline: 3px solid; outline-offset: 3px; }
 
 /* ------------------------------------------------ the flat shop */
 .shop { position: relative; z-index: 5; overflow-x: clip; }
 .shop-top { position: relative; min-height: 100svh; padding: 92px var(--pad) 40px; background: #ffcf1f; overflow: hidden; display: grid; align-content: space-between; gap: 20px; }
 .shop-rays { position: absolute; inset: 0; width: 100%; height: 100%; transform: scale(0) rotate(-60deg); }
 .shop-top > :not(svg) { position: relative; }
-.shop-top h2 { font: var(--display); font-stretch: 150%; font-size: min(15.6vw, 22.5svh); line-height: 0.8; letter-spacing: -0.05em; }
+.shop-top h2 { font: var(--display); font-stretch: 150%; font-size: min(11.2vw, 21svh); line-height: 0.82; letter-spacing: -0.05em; }
 .shop-top h2 span { display: block; white-space: nowrap; }
-.shop-top h2 span:nth-child(2) { margin-left: 1.05em; }
+.shop-top h2 span:nth-child(2) { margin-left: 0.34em; }
 .shop-top h2 span:nth-child(3) { margin-left: 0.12em; }
 .shop-top h2 i { display: inline-block; font-style: inherit; transform: translateY(1.3em) rotate(14deg) scale(0.7); opacity: 0; }
-.shop-line { position: absolute !important; right: var(--pad); top: 104px; max-width: 9ch; font: 400 clamp(26px, 3vw, 46px)/0.95 var(--hand); rotate: 5deg; opacity: 0; }
-.shelf { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 2vw; }
 .shelf li { transform: translateY(130%) rotate(9deg); }
 .shelf button { width: 100%; text-align: center; }
 .shelf .sticker { transition: transform 0.45s var(--land); }
 .shelf button:hover .sticker { transform: translateY(-9%) rotate(-5deg) scale(1.07); animation-name: boil-up; }
-.shelf b { font: var(--display); font-stretch: 130%; font-size: clamp(16px, 1.9vw, 30px); letter-spacing: -0.03em; margin-right: 10px; }
+.shelf b { font: var(--display); font-stretch: 130%; font-size: clamp(16px, 1.5vw, 27px); letter-spacing: -0.03em; display: block; white-space: nowrap; }
 .built .shop-rays { transform: none; transition: transform 1.1s cubic-bezier(0.2, 0.9, 0.2, 1); }
 .built h2 i { transform: none; opacity: 1; transition: transform 0.7s var(--d) cubic-bezier(0.2, 1.35, 0.35, 1), opacity 0.1s var(--d); }
-.built .shop-line { opacity: 1; transition: opacity 0.3s 0.95s; }
 .built .shelf li { transform: none; transition: transform 0.75s var(--d) cubic-bezier(0.2, 1.25, 0.35, 1); }
 .fold .shop-top > *, .fold .poster > *, .fold .end-2d > * { scale: 0.6; opacity: 0; transition: scale 0.28s cubic-bezier(0.6, 0, 1, 0.6), opacity 0.2s 0.06s; }
 .ribbon { position: relative; z-index: 6; height: 0; }
@@ -315,6 +303,81 @@ nav [aria-current='true'] { box-shadow: inset 0 -4px 0 var(--hot); }
 .end-2d .button:hover { background: var(--hot); color: var(--ink); }
 .end-2d .small { max-width: 74ch; }
 .end-2d :focus-visible { outline-color: #ffcf1f; box-shadow: none; }
+
+/* ------------------------------------------------ the line-up */
+.in-shop-page main { display: none; }
+.in-shop-page .film { visibility: hidden; }
+.in-shop-page.packing .film { visibility: visible; }
+.why { font-weight: 650; line-height: 1.3; }
+.hype { position: absolute; left: var(--pad); bottom: clamp(20px, 7vh, 74px); width: min(390px, 31vw); display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 22px 24px 20px; background: var(--paper); color: var(--ink); rotate: -1.2deg; opacity: 0; translate: -60px 30px; transition: opacity 0.2s, translate 0.3s; }
+.right .hype { left: auto; right: calc(var(--pad) + 46px); rotate: 1.2deg; translate: 60px 30px; }
+.on .hype { opacity: 1; translate: 0 0; transition: opacity 0.3s, translate 0.7s var(--land); }
+.scene .hype h2 { font-size: clamp(23px, 2.15vw, 36px); font-stretch: 105%; line-height: 1; letter-spacing: -0.02em; }
+.hype .chip { width: 48px; }
+.rail { position: fixed; z-index: 15; right: 0; top: 50%; transform: translateY(-50%); display: grid; background: var(--ink); color: var(--paper); padding: 6px 0; }
+.rail button { display: flex; align-items: center; justify-content: flex-end; min-height: 34px; padding: 0 9px; font-size: 13px; font-weight: 700; }
+.rail span { max-width: 0; overflow: hidden; white-space: nowrap; transition: max-width 0.35s var(--land); }
+.rail i { width: 16px; height: 4px; background: currentColor; opacity: 0.45; transform: skewX(-20deg); transition: width 0.3s var(--land); }
+.rail:hover span, .rail:focus-within span { max-width: 110px; margin-right: 10px; }
+.rail [aria-current='true'] { box-shadow: none; }
+.rail [aria-current='true'] i { width: 26px; background: var(--hot); opacity: 1; }
+.rail button:hover i { opacity: 1; }
+.rail :focus-visible { outline-color: var(--hot); outline-offset: -3px; box-shadow: none; }
+
+/* ------------------------------------------------ the reel */
+.reel { position: absolute; left: var(--pad); bottom: 18px; width: min(calc(100vw - 3 * var(--pad) - min(400px, 34vw)), 1050px); display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; align-items: center; opacity: 0; translate: 0 40px; transition: opacity 0.2s, translate 0.3s; }
+.on .reel { opacity: 1; translate: 0 0; transition: opacity 0.4s, translate 0.7s var(--land); }
+.strip { position: relative; display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; padding: 8px 4px; }
+.scene.on .strip { pointer-events: auto; }
+.strip label { position: relative; flex: 0 0 116px; padding: 4px 8px 7px; text-align: center; cursor: pointer; transition: background 0.25s, translate 0.35s var(--land); }
+.strip input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.strip span:last-child { font-size: 13px; font-weight: 700; }
+.strip label:hover { translate: 0 -4px; }
+.strip label:has(:checked) { background: var(--world); translate: 0 -4px; box-shadow: 0 5px 0 var(--ink); }
+.strip label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: -3px; }
+.arrow { width: 46px; height: 60px; display: grid; place-items: center; }
+.arrow svg { width: 26px; fill: none; stroke: var(--ink); stroke-width: 4; transition: translate 0.3s var(--land); }
+.arrow:first-child:hover svg { translate: -5px 0; }
+.arrow:last-child:hover svg { translate: 5px 0; }
+
+/* ------------------------------------------------ the shop's front door */
+.shelf { display: flex; gap: 1.4vw; margin: 0 calc(-1 * var(--pad)); padding: 14px var(--pad) 6px; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: var(--ink) transparent; }
+.shelf li { flex: 0 0 clamp(150px, 17.5vw, 330px); }
+.mood { position: absolute !important; right: var(--pad); top: 104px; width: min(33vw, 500px); display: grid; gap: 12px; opacity: 0; translate: 50px 0; }
+.built .mood { opacity: 1; translate: 0 0; transition: opacity 0.4s 0.6s, translate 0.8s 0.6s var(--land); }
+.mood .hand { font-size: clamp(24px, 2.2vw, 38px); line-height: 0.98; rotate: -2deg; margin-bottom: 8px; }
+.mood h3 { font: var(--display); font-stretch: 130%; font-size: clamp(20px, 1.9vw, 32px); letter-spacing: -0.03em; }
+.mood ul { display: flex; flex-wrap: wrap; gap: 8px; }
+.mood button { min-height: 44px; padding: 0 16px; background: var(--world); color: var(--type); font-weight: 700; transform: skewX(-12deg); box-shadow: 4px 4px 0 var(--ink); transition: translate 0.25s var(--land), box-shadow 0.25s; }
+.mood button:hover { translate: 4px 4px; box-shadow: 0 0 0 var(--ink); }
+.flip .ticket { left: auto; right: calc(var(--pad) + 40px); }
+.flip .stage-2d { right: auto; left: 1vw; }
+.flip .shout-2d { right: auto; left: 3vw; top: 38svh; }
+.live .giant { animation: slam-in 0.7s cubic-bezier(0.2, 1.3, 0.4, 1); }
+@keyframes slam-in { from { transform: translateX(-50%) translateY(-60%) rotate(-5deg); } }
+.p-spring .giant { --g: 15.4; } .p-scout .giant { --g: 18.4; } .p-spike .giant { --g: 19.4; } .p-siesta .giant { --g: 16.4; }
+.ring, .bend, .doze, .sway { transform-origin: center; }
+.live .ring, .live .bend { animation: pulse 1.05s cubic-bezier(0.3, 0, 0.4, 1) infinite; }
+@keyframes pulse { 12% { transform: scale(1.09); } 60% { transform: scale(1); } }
+.live.p-spring .stage-2d { animation: boing 1.05s infinite; }
+@keyframes boing { 0%, 100% { transform: translateY(4%) scale(1.07, 0.88); animation-timing-function: cubic-bezier(0.1, 0.7, 0.4, 1); } 12% { transform: translateY(0) scale(0.97, 1.05); animation-timing-function: cubic-bezier(0.1, 0.6, 0.4, 1); } 54% { transform: translateY(-24%) rotate(-5deg); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); } }
+.live .pass { animation: pass 9s linear infinite; }
+.live .pass.slow { animation-duration: 20s; }
+.live .pass.quick { animation-duration: 5s; }
+@keyframes pass { to { transform: translateX(-400px); } }
+.live.p-scout .stage-2d { animation: hike 1.4s cubic-bezier(0.4, 0, 0.5, 1) infinite; }
+@keyframes hike { 0%, 100% { transform: rotate(4deg); } 50% { transform: translate(-2%, -7%) rotate(13deg); } }
+.live .whirl { animation: tick 9s linear infinite reverse; }
+.live.p-spike .stage-2d { animation: dash 1.9s cubic-bezier(0.7, 0, 0.2, 1) infinite; }
+@keyframes dash { 0%, 100% { transform: none; } 18% { transform: translateX(7%) skewX(9deg); } 42% { transform: translateX(-13%) skewX(-13deg); } 62% { transform: translateX(1%) skewX(3deg); } }
+.live .doze { animation: doze 6s ease-in-out infinite alternate; }
+@keyframes doze { to { transform: translateY(70px); } }
+.live .sway { animation: sway 4s ease-in-out infinite alternate; }
+@keyframes sway { from { transform: rotate(-3deg); } to { transform: rotate(4deg); } }
+.live .zed { animation: zed 2.6s ease-in-out infinite; }
+@keyframes zed { 0%, 100% { opacity: 0; } 45%, 70% { opacity: 1; } }
+.live.p-siesta .stage-2d { animation: snooze 5s ease-in-out infinite alternate; }
+@keyframes snooze { from { transform: rotate(-2deg); } to { transform: translateY(2%) rotate(3deg); } }
 
 /* ------------------------------------------------ packing */
 .packing main, .packing .shop, .packing .top, .packing .tapes { visibility: hidden !important; }
@@ -408,8 +471,6 @@ dialog h2 { font: var(--display); font-stretch: 130%; font-size: clamp(32px, 4vw
   .shop-top { padding-top: 84px; padding-bottom: 60px; }
   .shop-top h2 { font-size: 21vw; }
   .shop-top h2 span:nth-child(2) { margin-left: 0.5em; }
-  .shop-line { top: auto; bottom: 47%; }
-  .shelf { grid-template-columns: 1fr 1fr; gap: 10px 14px; }
   .shelf b { display: block; margin: 0; }
   .shelf span:not(.sticker) { font-size: 15px; }
   .giant { top: 74px; font-size: calc(var(--g) * 1.08vw); }
@@ -421,14 +482,25 @@ dialog h2 { font: var(--display); font-stretch: 130%; font-size: clamp(32px, 4vw
   .ticket .price { position: absolute; right: 14px; top: 12px; font-size: 19px; }
   .line-2d { font-size: 14px; }
   .poster { min-height: 620px; }
-  .models { gap: 2px 12px; justify-content: center; }
-  .models span { font-size: 14px; padding: 6px 1px; }
-  .product .models { justify-content: space-between; gap: 0; }
-  .product .models span { font-size: 12.5px; }
   .product .price { top: 46px; }
   .stamp { top: 8px; right: 6px; font-size: 16px; border-width: 3px; }
   .pack-words .text-button { position: absolute; right: 0; bottom: calc(100% + 8px); }
-  .product .small { display: none; }
+  .product .small, .product .why, .hype > p:not(.hand), .rail { display: none; }
+  .hype, .right .hype { left: 14px; right: 14px; width: auto; bottom: 16px; padding: 16px 18px; gap: 8px; }
+  .scene .hype h2 { font-size: 24px; }
+  .reel { left: 0; right: 0; width: auto; bottom: 316px; grid-template-columns: 34px minmax(0, 1fr) 34px; }
+  .strip label { flex-basis: 92px; }
+  .arrow { width: 34px; }
+  .peel { display: none; }
+  .mood { position: relative !important; right: auto; top: auto; width: auto; gap: 6px; }
+  .mood .hand { font-size: 24px; margin: 0; }
+  .mood ul { gap: 6px; }
+  .mood button { font-size: 14px; padding: 0 11px; min-height: 40px; }
+  .shelf li { flex-basis: 40vw; }
+  .shop-top h2 { font-size: 18vw; }
+  .flip .ticket { left: 12px; right: 20px; }
+  .flip .stage-2d { left: -4vw; }
+  .flip .shout-2d { left: 4px; top: 21svh; }
   .packed .soon { top: auto; bottom: 0; right: 0; left: 0; width: auto; transform: none; padding: 18px 20px 14px; gap: 10px; max-height: 66dvh; }
   .packed .sheet { padding: 0; }
   .w-shop .side { width: auto; right: var(--pad); }
@@ -489,10 +561,13 @@ dialog h2 { font: var(--display); font-stretch: 130%; font-size: clamp(32px, 4vw
   .ticket { bottom: 8px; padding: 8px 14px 2px; gap: 3px; box-shadow: 6px 6px 0 var(--ink); }
   .ticket h3 { font-size: 22px; }
   .ticket .price { top: 8px; font-size: 17px; }
-  .line-2d, .ticket > .text-button, .row p { display: none; }
+  .line-2d, .ticket > .text-button, .row p, .why, .hype > p:not(.hand), .mood h3, .mood ul, .peel { display: none; }
+  .hype { gap: 6px; padding: 10px 16px; bottom: 8px; }
+  .scene .hype h2 { font-size: 19px; }
+  .reel { bottom: 0; }
+  .strip label { flex-basis: 84px; }
+  .rail { display: none; }
   .ticket .chip { height: 34px; }
-  .models { gap: 0 10px; }
-  .models span { font-size: 12px; padding: 3px 0; }
   .product { top: 62px; transform: none; gap: 4px; }
   .product h2 { font-size: 26px; }
   .price { font-size: 20px; }
@@ -513,9 +588,11 @@ dialog h2 { font: var(--display); font-stretch: 130%; font-size: clamp(32px, 4vw
 .flat .still { width: calc(100% + 2 * var(--pad)); max-width: none; aspect-ratio: 16 / 9; margin: -90px calc(-1 * var(--pad)) 0; object-fit: cover; }
 .flat .poster { position: relative; }
 .flat .w-shop { background: #ffcf1f; }
+.flat .hype, .flat .reel { opacity: 1; translate: 0 0; rotate: none; width: min(460px, 100%); }
+.flat .reel { width: 100%; }
+.flat .mood { opacity: 1; translate: 0 0; }
 .flat .solo { width: min(760px, 100%); justify-self: center; }
 .flat .shop-rays, .flat .shop-top h2 i, .flat .shelf li { transform: none; opacity: 1; }
-.flat .shop-line { opacity: 1; }
 .flat .whoosh, .flat .drop { display: none; }
 .flat .logo { background: var(--paper); padding: 0 12px 0 8px; }
 .flat .w-orange { background: var(--orange); }

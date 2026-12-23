@@ -83,7 +83,52 @@ const Water = ({ a, b }: { a: string; b: string }) => (
   </>
 );
 
-const PLACES = { shift: Track, skid: Ramp, stomp: Street, slip: Water };
+/** A trampoline, and everything that ever bounced on it. */
+const Trampoline = ({ a, b }: { a: string; b: string }) => (
+  <>
+    {[560, 420, 280, 150].map((n, i) => <circle key={n} className="ring" cx="1010" cy="760" r={n} fill={i % 2 ? a : b} style={{ animationDelay: `${-i * 0.13}s` }} />)}
+    {[[230, 210, 1], [1420, 150, 0.7], [700, 120, 0.6]].map(([x, y, k], i) => (
+      <path key={i} className="puff" d="M0 40a40 40 0 0 1 70-28a52 52 0 0 1 96 8a36 36 0 0 1 14 70H20a26 26 0 0 1-20-50Z" fill={W} transform={`translate(${x} ${y}) scale(${k})`} />
+    ))}
+    <path d="M-50 800H1650V950H-50Z" fill={K} />
+    <path className="bend" d="M560 790Q1010 850 1460 790" fill="none" stroke={W} strokeWidth="16" strokeLinecap="round" />
+    {range(9).map((i) => <path key={i} d={`M${580 + i * 107} 806l14 26l-28 22l28 22l-14 26`} fill="none" stroke={a} strokeWidth="8" />)}
+  </>
+);
+const ridge = (y: number, h: number, n: number) => `M-400 950V${y}${range(n).map((i) => `l${1200 / n} ${-(h - (i % 3) * h * 0.22)}l${1200 / n} ${h - (i % 3) * h * 0.22}`).join('')}V950Z`;
+/** Three ranges going past, and a flag on the last one. */
+const Peaks = ({ a, b }: { a: string; b: string }) => (
+  <>
+    <circle cx="1180" cy="280" r="190" fill={a} />
+    <path className="pass slow" d={ridge(640, 330, 6)} fill={b} />
+    <path className="pass" d={ridge(760, 270, 8)} fill={W} />
+    <path className="pass quick" d={ridge(850, 190, 12)} fill={K} />
+    {[[380, 190], [470, 240], [300, 270]].map(([x, y], i) => <path key={i} className="puff" d="M0 0q22-22 44 0q22-22 44 0" fill="none" stroke={K} strokeWidth="8" transform={`translate(${x} ${y})`} />)}
+  </>
+);
+/** The finish line, seen by the winner. */
+const Finish = ({ a, b }: { a: string; b: string }) => (
+  <>
+    <g transform="translate(1010 520)"><g className="whirl">{range(10).map((i) => <path key={i} d="M0 0Q340 -240 1150 -120L1150 190Q360 -40 0 0Z" fill={b} transform={`rotate(${i * 36})`} />)}</g></g>
+    <path d="M-50 780H1650V950H-50Z" fill={K} />
+    <g className="roll-left">{range(26).map((i) => <path key={i} d={`M${i * 100} 780h50v36h-50z M${i * 100 + 50} 816h50v36h-50z`} fill={W} />)}</g>
+    {[[300, 230], [1450, 210], [620, 160], [1290, 560]].map(([x, y], i) => <g key={i} transform={`translate(${x} ${y})`}><polygon className="spark" points={star(4, 12, 62)} fill={a} style={{ animationDelay: `${i * 0.31}s` }} /></g>)}
+  </>
+);
+/** A beach where nobody is doing anything. */
+const Beach = ({ a, b }: { a: string; b: string }) => (
+  <>
+    <circle className="doze" cx="1080" cy="420" r="260" fill={a} />
+    <path d="M-50 600H1650V950H-50Z" fill={b} />
+    <path className="drift" d={wave(640, 26)} fill={K} opacity=".25" />
+    <path d="M-50 790Q500 700 1000 780T1650 760V950H-50Z" fill={W} />
+    <path d="M210 800Q260 560 220 420" fill="none" stroke={K} strokeWidth="26" />
+    <g className="sway">{[-150, -105, -60, -15, 25].map((d) => <path key={d} d="M220 420q110-58 210 26q-120-26-210-26Z" fill={K} transform={`rotate(${d} 220 420)`} />)}</g>
+    {range(3).map((i) => <path key={i} className="zed" d="M0 0h54L4 62h56" fill="none" stroke={W} strokeWidth="13" strokeLinejoin="round" transform={`translate(${690 + i * 92} ${330 - i * 74}) scale(${1 - i * 0.2})`} style={{ animationDelay: `${i * 0.5}s` }} />)}
+  </>
+);
+
+const PLACES = { shift: Track, skid: Ramp, stomp: Street, slip: Water, spring: Trampoline, scout: Peaks, spike: Finish, siesta: Beach };
 export function Art({ model, inks }: { model: ModelId; inks: [string, string] }) {
   const Place = PLACES[model];
   return (

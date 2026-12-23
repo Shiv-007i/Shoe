@@ -3,7 +3,7 @@ import Lenis from 'lenis';
 import { useEffect, useRef } from 'react';
 import { film } from './clock';
 import { Stage } from './stage/Stage';
-import { at } from './stage/story';
+import { CHAPTER, LINEUP, at } from './stage/story';
 import { get, subscribe } from './store';
 
 const phone = () => matchMedia('(pointer: coarse)').matches || innerWidth <= 820;
@@ -40,16 +40,24 @@ function Projector({ steady, onReady, onFail }: Props) {
       });
     const lenis = new Lenis({ autoRaf: false, lerp: 0.11 });
     film.lenis = lenis;
+    // The other shoes are fetched one at a time: all of them on a computer, just the next two on a phone.
+    let next = 0;
+    const fetching = setInterval(() => {
+      if (!film.stage || document.hidden) return;
+      const ahead = phone() ? Math.floor((film.t - at.line) / CHAPTER) + 3 : LINEUP.length;
+      if (next < Math.min(ahead, LINEUP.length)) void s.fetchModel(LINEUP[next++]).catch(() => {});
+    }, 450);
     const point = (e: PointerEvent) => {
       if (e.pointerType === 'mouse') s.input.pointer = [(e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1];
     };
     addEventListener('pointermove', point, { passive: true });
     const off = subscribe(() => {
       // While an order is being packed, the stage belongs to the order.
-      if (film.pack === null) s.wear(get().model, get().way).catch(() => console.warn('That shoe did not load.'));
+      if (film.pack === null) s.wear(get().model, get().ways).catch(() => console.warn('That shoe did not load.'));
     });
     return () => {
       gone = true;
+      clearInterval(fetching);
       off();
       removeEventListener('pointermove', point);
       lenis.destroy();
@@ -67,13 +75,13 @@ function Projector({ steady, onReady, onFail }: Props) {
     if (!s) return;
     film.lenis?.raf(performance.now());
     const screen = film.screen();
-    film.t = s.input.t = Math.min(at.end, Math.max(0, scrollY / screen));
+    if (!film.away) film.t = s.input.t = Math.min(at.end, Math.max(0, scrollY / screen));
     s.input.pack = film.pack;
     s.input.peel = film.peel;
-    // Under the flat shop there is nothing to see, so nothing is drawn.
-    const hidden = film.pack === null && scrollY > (at.end + 1) * screen;
+    // On the shop page there is nothing to see, so nothing is drawn.
+    const hidden = film.pack === null && film.away;
     const drew = !hidden && s.frame(Math.min(dt, 0.05));
-    film.listeners.forEach((f) => f(film.t));
+    if (!film.away) film.listeners.forEach((f) => f(film.t));
     // If the machine keeps falling behind, draw fewer pixels rather than fewer frames.
     const w = slow.current;
     if (drew && dt < 0.2) {

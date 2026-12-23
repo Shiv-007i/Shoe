@@ -1,6 +1,6 @@
 import { Locator, Page, expect, test } from '@playwright/test';
 
-const END = 16.1;
+const END = 25.7;
 /** Compare the picture alone: the words around it have their own timing. */
 const ONLY_3D = 'main, header, .shop, .tapes { visibility: hidden !important }';
 /** `?steady` skips the opening and holds idle movement still, so pictures can be compared. */
@@ -16,10 +16,11 @@ const go = async (page: Page, t: number, wait = 700) => {
   await page.evaluate(([v, end]) => scrollTo(0, (v * document.querySelector('main')!.offsetHeight) / (end + 1)), [t, END]);
   await page.waitForTimeout(wait);
 };
-const shopTop = (page: Page) => page.evaluate(() => Math.round(document.getElementById('shop')!.getBoundingClientRect().top));
+const inShop = (page: Page) => expect(page.locator('#shop')).toBeVisible();
 const toShop = async (page: Page) => {
-  await page.getByRole('navigation').getByRole('button', { name: 'Shop' }).click();
-  await expect.poll(() => shopTop(page)).toBe(0);
+  if (await page.locator('#shop').count()) return page.evaluate(() => scrollTo(0, 0));
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Shop' }).click();
+  await inShop(page);
   await expect(page.locator('.ink-ring')).toHaveCount(0);
 };
 const poster = async (page: Page, id: string) => {
@@ -58,7 +59,9 @@ test('the story plays, and plays back the same', async ({ page }) => {
   await page.waitForTimeout(2400);
   const canvas = page.locator('canvas');
   const seen: Buffer[] = [];
-  const times = [0.9, 4, 7.6, 10, 12.6, 15.8];
+  // Every shoe has to be in the studio before pictures can be compared.
+  await page.waitForTimeout(4500);
+  const times = [0.9, 4, 7.6, 10, 12.6, 14.93, 17.3, 20.4, 25.4];
   for (const t of times) {
     await go(page, t);
     seen.push(await canvas.screenshot({ style: ONLY_3D }));
@@ -87,32 +90,73 @@ test('the opening plays, can be hurried, and is short the second time', async ({
   expect(errors).toEqual([]);
 });
 
-test('the bubble opens the shop and drains back into the film', async ({ page }) => {
+test('the shop is its own page, and Back returns to the film where it was left', async ({ page }) => {
   const errors = await open(page);
   await go(page, 4);
-  await page.getByRole('navigation').getByRole('button', { name: 'Shop' }).click();
+  const main = page.getByRole('navigation', { name: 'Main' });
+  await main.getByRole('button', { name: 'Shop' }).click();
   await expect(page.locator('.ink-ring')).toHaveCount(3);
-  await expect.poll(() => shopTop(page)).toBe(0);
-  await expect(page.locator('.shop-top.built')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'The flat shop' })).toBeFocused();
+  await inShop(page);
+  await expect(page).toHaveURL(/#\/shop$/);
+  await expect(page).toHaveTitle(/treat your feet/);
+  await expect(page.getByRole('heading', { name: 'Treat your feet' })).toBeFocused();
+  await expect(page.locator('main')).toBeHidden();
   await poster(page, 'SKID-02');
-  await page.getByRole('button', { name: 'Explore' }).click();
+  await page.goBack();
+  await expect(page.locator('#shop')).toHaveCount(0);
   await expect(page.locator('.ink-ring')).toHaveCount(0, { timeout: 4000 });
-  // It picks the film up where it was left.
   await expect(page.locator('#apart')).toHaveClass(/on/);
+  await page.goForward();
+  await inShop(page);
+  await expect(page.locator('.ink-ring')).toHaveCount(0, { timeout: 4000 });
+  await main.getByRole('button', { name: 'Explore' }).click();
+  await expect(page.locator('#apart')).toHaveClass(/on/);
+  await expect(page.locator('.ink-ring')).toHaveCount(0, { timeout: 4000 });
   // A hurried double click must not leave paint on the screen.
-  const shop = page.getByRole('navigation').getByRole('button', { name: 'Shop' });
-  await shop.dblclick();
-  await expect.poll(() => shopTop(page)).toBe(0);
-  await expect(page.locator('.ink-ring')).toHaveCount(0);
+  await main.getByRole('button', { name: 'Shop' }).dblclick();
+  await inShop(page);
+  await expect(page.locator('.ink-ring')).toHaveCount(0, { timeout: 4000 });
+  // A shared link opens straight on one shoe, and the film can still be reached.
+  await page.goto('about:blank');
+  await page.goto('/?steady#/shop/scout');
+  await expect(page.locator('#shop-scout h3')).toBeInViewport();
+  await page.waitForSelector('.loader.gone', { state: 'attached' });
+  await main.getByRole('button', { name: 'Explore' }).click();
+  await expect(page.locator('#draw')).toHaveClass(/on/);
+  expect(errors).toEqual([]);
+});
+
+test('every shoe performs in 3D, and its card sells it', async ({ page }) => {
+  const errors = await open(page, '');
+  await page.waitForTimeout(3500);
+  for (const [i, id] of ['skid', 'stomp', 'slip', 'spring', 'scout', 'spike', 'siesta'].entries()) {
+    await go(page, 11.4 + i * 1.6 + 0.95, 500);
+    const scene = page.locator(`#show-${id}`);
+    await expect(scene).toHaveClass(/on/);
+    const shot = () => page.locator('canvas').screenshot({ style: ONLY_3D });
+    const first = await shot();
+    await page.waitForTimeout(420);
+    expect(await changed(page, first, await shot()), `${id} stands still`).toBeGreaterThan(0.004);
+  }
+  await page.locator('#show-siesta').getByRole('button', { name: /Try on/ }).click();
+  await expect(page.locator('.product h2')).toHaveText('SIESTA-08');
+  await page.getByRole('button', { name: 'Next shoe' }).click();
+  await expect(page.locator('.product h2')).toHaveText('SHIFT-01');
+  await page.getByRole('button', { name: 'Previous shoe' }).click();
+  await expect(page.locator('.product h2')).toHaveText('SIESTA-08');
+  await page.getByRole('navigation', { name: 'Shoes' }).getByRole('button', { name: 'SPIKE-07' }).click({ force: true, timeout: 3000 }).catch(() => {});
+  await go(page, 11.4 + 5 * 1.6 + 0.95);
+  await page.locator('#show-spike').getByRole('button', { name: /Get SPIKE-07/ }).click();
+  await expect(page).toHaveURL(/#\/shop\/spike$/);
+  await expect(page.locator('#shop-spike h3')).toBeInViewport();
   expect(errors).toEqual([]);
 });
 
 test('every shoe and colorway can be bought from its poster', async ({ page }) => {
   const errors = await open(page);
   await toShop(page);
-  const prices: Record<string, string> = { 'SHIFT-01': '₹8,999', 'SKID-02': '₹6,499', 'STOMP-03': '₹11,999', 'SLIP-04': '₹5,499' };
-  const last: Record<string, string> = { 'SHIFT-01': 'Ultra', 'SKID-02': 'Cherry', 'STOMP-03': 'Midnight', 'SLIP-04': 'Ink' };
+  const prices: Record<string, string> = { 'SHIFT-01': '₹8,999', 'SKID-02': '₹6,499', 'STOMP-03': '₹11,999', 'SLIP-04': '₹5,499', 'SPRING-05': '₹9,499', 'SCOUT-06': '₹10,999', 'SPIKE-07': '₹12,499', 'SIESTA-08': '₹3,999' };
+  const last: Record<string, string> = { 'SHIFT-01': 'Ultra', 'SKID-02': 'Cherry', 'STOMP-03': 'Midnight', 'SLIP-04': 'Ink', 'SPRING-05': 'Static', 'SCOUT-06': 'Night', 'SPIKE-07': 'Siren', 'SIESTA-08': 'Midnight snack' };
   for (const code of Object.keys(prices)) {
     await toShop(page);
     const p = await poster(page, code);
@@ -124,8 +168,8 @@ test('every shoe and colorway can be bought from its poster', async ({ page }) =
     await expect(page.getByRole('dialog', { name: 'Bag' })).toContainText(`${last[code]}, UK 7`);
     await page.keyboard.press('Escape');
   }
-  await page.getByRole('button', { name: 'Bag, 4 pairs' }).click();
-  await expect(page.getByRole('dialog', { name: 'Bag' }).locator('.sum')).toContainText('₹32,996');
+  await page.getByRole('button', { name: 'Bag, 8 pairs' }).click();
+  await expect(page.getByRole('dialog', { name: 'Bag' }).locator('.sum')).toContainText('₹69,992');
   expect(errors).toEqual([]);
 });
 
@@ -231,14 +275,15 @@ test('a poster leads to the same shoe in 3D, and quick changes settle on the las
   await p.getByRole('button', { name: 'Look at it in 3D' }).click();
   const product = page.locator('.product');
   await expect(page.locator('#buy')).toHaveClass(/on/);
-  await expect(product.getByRole('heading')).toHaveText('STOMP-03');
+  await expect(product.locator('h2')).toHaveText('STOMP-03');
   await expect(product.locator('.price')).toContainText('Moss');
-  for (const code of ['SKID-02', 'SLIP-04', 'SHIFT-01', 'SLIP-04']) await product.getByRole('radio', { name: code }).check({ force: true });
-  await expect(product.getByRole('heading')).toHaveText('SLIP-04');
+  const reel = page.locator('.reel');
+  for (const code of ['SKID-02', 'SPRING-05', 'SHIFT-01', 'SLIP-04']) await reel.getByRole('radio', { name: code }).check({ force: true });
+  await expect(product.locator('h2')).toHaveText('SLIP-04');
   await page.mouse.move(720, 405);
   await page.waitForTimeout(3500);
   const a = await page.locator('canvas').screenshot({ style: ONLY_3D });
-  await product.getByRole('radio', { name: 'SHIFT-01' }).check({ force: true });
+  await reel.getByRole('radio', { name: 'SHIFT-01' }).check({ force: true });
   await page.waitForTimeout(2500);
   expect(await changed(page, a, await page.locator('canvas').screenshot({ style: ONLY_3D }))).toBeGreaterThan(0.03);
   expect(errors).toEqual([]);
@@ -249,8 +294,9 @@ test('works from the keyboard', async ({ page }) => {
   await page.keyboard.press('Tab');
   await expect(page.getByText('Skip to the shop')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect.poll(() => shopTop(page)).toBe(0);
-  await expect(page.getByRole('heading', { name: 'The flat shop' })).toBeFocused();
+  await inShop(page);
+  await expect(page.locator('.ink-ring')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Treat your feet' })).toBeFocused();
   const shift = page.locator('#shop-shift');
   await shift.locator('.ways input').first().focus();
   await page.keyboard.press('ArrowRight');
@@ -267,7 +313,10 @@ test('works from the keyboard', async ({ page }) => {
   await page.keyboard.press('Shift+Tab');
   await expect(page.locator('#shop-stomp').getByRole('button', { name: 'Look at it in 3D' })).toBeFocused();
   await expect.poll(() => page.evaluate(() => Math.round(document.getElementById('shop-slip')!.getBoundingClientRect().top / innerHeight))).toBe(1);
-  await go(page, 14.2);
+  await page.goBack();
+  await expect(page.locator('#shop')).toHaveCount(0);
+  await expect(page.locator('.ink-ring')).toHaveCount(0, { timeout: 4000 });
+  await go(page, 23.8);
   await page.getByRole('slider').focus();
   await page.keyboard.press('End');
   await expect(page.getByRole('slider')).toHaveAttribute('aria-valuetext', '100% drawn');
@@ -288,6 +337,11 @@ for (const [name, setup] of [
     const errors = await open(page);
     await expect(page.locator('canvas')).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Leaves a mark.' })).toBeVisible();
+    for (const img of await page.locator('img.still').all()) {
+      await img.scrollIntoViewIfNeeded();
+      await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+    }
+    await toShop(page);
     const p = page.locator('#shop-stomp');
     await p.locator('.sizes').getByRole('radio', { name: '8', exact: true }).check({ force: true });
     await p.getByRole('button', { name: 'Buy now' }).click();
@@ -296,20 +350,15 @@ for (const [name, setup] of [
     await fillDoor(order);
     await order.getByRole('button', { name: 'Buy now' }).click();
     await expect(order.getByRole('heading', { name: 'Payments are coming soon.' })).toBeVisible();
-    for (const img of await page.locator('img.still').all()) {
-      await page.keyboard.press('Escape');
-      await img.scrollIntoViewIfNeeded();
-      await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
-    }
     expect(errors).toEqual([]);
   });
 
-for (const [width, height] of [[360, 640], [390, 844], [844, 390], [768, 1024], [1280, 640]])
+for (const [width, height] of [[360, 640], [390, 844], [844, 390], [768, 1024], [1280, 640], [1912, 980]])
   test(`fits ${width}x${height}`, async ({ browser }) => {
     const phone = Math.min(width, height) < 700;
     const page = await browser.newPage({ viewport: { width, height }, hasTouch: phone, isMobile: phone, baseURL: 'http://localhost:4188' });
     await open(page);
-    for (const [t, sel] of [[0, '.hello .button'], [2.2, '.shout p'], [6.3, '.swatch'], [12.6, '.picker .button'], [14.2, '.product .hot'], [14.2, '.product h2'], [15.9, '#print .button']] as const) {
+    for (const [t, sel] of [[0, '.hello .button'], [2.2, '.shout p'], [6.3, '.swatch'], [12.6, '#show-skid .hype'], [14.2, '#show-stomp .hype'], [23.8, '.product h2'], [23.8, '.product .hot'], [23.8, '.product .sizes'], [23.8, '.reel'], [25.4, '#print .button']] as const) {
       await go(page, t, 1100);
       const box = (await page.locator(sel).boundingBox())!;
       expect(box.x, `${sel} is off the left`).toBeGreaterThanOrEqual(-6);
@@ -317,7 +366,8 @@ for (const [width, height] of [[360, 640], [390, 844], [844, 390], [768, 1024], 
       expect(box.y, `${sel} is under the header`).toBeGreaterThanOrEqual(40);
       expect(box.y + box.height, `${sel} is below the fold`).toBeLessThanOrEqual(height + 1);
     }
-    for (const [i, id] of ['shift', 'skid', 'stomp', 'slip'].entries()) {
+    await toShop(page);
+    for (const [i, id] of ['shift', 'skid', 'stomp', 'slip', 'spring', 'scout', 'spike', 'siesta'].entries()) {
       await page.evaluate((n) => {
         const wall = document.querySelector<HTMLElement>('.wall')!;
         scrollTo(0, wall.getBoundingClientRect().top + scrollY + n * (wall.firstElementChild as HTMLElement).offsetHeight);

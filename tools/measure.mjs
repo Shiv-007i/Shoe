@@ -23,7 +23,7 @@ const r = await page.evaluate(async () => {
       const f = (now) => {
         const k = Math.min(1, (now - t0) / ms);
         scrollTo(0, (from + (to - from) * k) * max);
-        out.push([now - last, (scrollY / document.querySelector('main').offsetHeight) * 17.1]);
+        out.push([now - last, (scrollY / document.querySelector('main').offsetHeight) * 26.7]);
         last = now;
         k < 1 ? requestAnimationFrame(f) : done(out.slice(2));
       };

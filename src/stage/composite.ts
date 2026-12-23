@@ -13,10 +13,13 @@ export function makeComposite(sticker = false) {
     depthWrite: false,
     uniforms: {
       tReal: { value: null as Texture | null },
+      tReal2: { value: null as Texture | null }, // the shoe on the far side of the slash
       tInk: { value: null as Texture | null },
       tData: { value: null as Texture | null },
       tFlat: { value: null as Texture | null },
       tWord: { value: null as Texture | null },
+      tWord2: { value: null as Texture | null },
+      uWord2: { value: 1 }, // 0 where the far side has no word
       uRes: { value: new Vector2(1, 1) },
       uDpr: { value: 1 },
       uLine: { value: new Vector4(0.94, -0.34, 2, 0.05) }, // normal, offset, half width of the slash
@@ -44,7 +47,9 @@ export function makeComposite(sticker = false) {
       precision highp float;
       in vec2 vUv;
       out vec4 outColor;
-      uniform sampler2D tReal, tInk, tData, tFlat, tWord;
+      uniform sampler2D tReal, tReal2, tInk, tData, tFlat, tWord, tWord2;
+      uniform float uWord2;
+      float gFar = 0.;
       uniform vec2 uRes;
       uniform float uDpr, uModeA, uModeB, uDraw, uGuideInk, uSeed, uTime, uSpeed;
       uniform vec2 uPatA, uPatB;
@@ -79,7 +84,7 @@ export function makeComposite(sticker = false) {
         p.y *= 4.;
         p += .5;
         if (p.x < 0. || p.x > 1. || p.y < 0. || p.y > 1.) return 0.;
-        return texture(tWord, p).r;
+        return gFar < .5 ? texture(tWord, p).r : texture(tWord2, p).r * uWord2;
       }
       // Moving wallpaper. Every kind is a hard-edged shape, like cut paper.
       float pattern(vec2 q, float kind) {
@@ -99,8 +104,27 @@ export function makeComposite(sticker = false) {
           float a = atan(q.y + .06, q.x) / 6.28318 + floor(t * 6.) / 160.;
           return step(.5, fract(a * 20.)) * smoothstep(.1, .12, length(q));
         }
-        float y = q.y * 9. + sin(q.x * 9. + t * 1.6) * .32 + sin(q.x * 4. - t) * .3; // waves
-        return step(.5, fract(y));
+        if (kind < 4.5) { // waves
+          float y = q.y * 9. + sin(q.x * 9. + t * 1.6) * .32 + sin(q.x * 4. - t) * .3;
+          return step(.5, fract(y));
+        }
+        if (kind < 5.5) return step(.5, fract(length(q + vec2(0., .32)) * 7. - t * .8)); // rings, thrown off by the bounce
+        if (kind < 6.5) { // mountains, passing at different speeds
+          float m = 0.;
+          for (float i = 0.; i < 3.; i++) {
+            float x = q.x * (1.6 + i * .7) + t * (.12 + i * .1) + i * .37;
+            float peak = abs(fract(x) - .5) * 2. * (.62 - i * .13) - .12 - i * .17;
+            m = mix(m, mod(i + 1., 2.), step(q.y, peak));
+          }
+          return m;
+        }
+        if (kind < 7.5) { // spiral
+          float a = atan(q.y, q.x) / 6.28318;
+          return step(.5, fract(a * 6. + log(length(q) + .04) * 2.4 + t * .7));
+        }
+        vec2 c = vec2(q.x * 3.2 + t * .1, q.y * 3.2 + sin(t * .7) * .08); // slow dots, like counting sheep
+        c.x += step(1., mod(c.y, 2.)) * .5;
+        return step(length(fract(c) - .5), .27 + .05 * sin(t * 1.3 + floor(c.x)));
       }
       float ruled(float d, float along, float px) {
         float wob = (noise(vec2(along * 6., 3.)) - .5) * 2. * px;
@@ -195,7 +219,7 @@ export function makeComposite(sticker = false) {
         bg *= .985 + .03 * noise(fp * .9);
         float m = word(q) * uWord.w;
         bg = mix(bg, type, m);
-        vec4 s = texture(tReal, uv);
+        vec4 s = gFar < .5 ? texture(tReal, uv) : texture(tReal2, uv);
         vec3 c = s.a > .001 ? srgb(aces(s.rgb / s.a * 1.02)) : vec3(0.);
         return bg * (1. - s.a) + c * s.a;
       }
@@ -206,6 +230,7 @@ export function makeComposite(sticker = false) {
         rough *= min(1., uLine.w * 14.);
         float d = dot(q, uLine.xy) - uLine.z;
         float far = step(0., d);
+        gFar = far;
         float mode = mix(uModeA, uModeB, far);
         vec3 world = mix(uWorldA, uWorldB, far);
         vec3 type = mix(uTypeA, uTypeB, far);

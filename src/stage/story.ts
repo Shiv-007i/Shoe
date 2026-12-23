@@ -15,21 +15,29 @@ export const at = {
   sole: 8.85,
   soleHold: 9.7,
   stamp: 10.6,
-  colors: 11.5,
-  colorsHold: 12.2,
-  buy: 13.2,
-  buyHold: 13.9,
-  print: 14.7,
-  printHold: 15.5,
-  end: 16.1,
+  line: 11.4,
+  buy: 22.6,
+  buyHold: 23.3,
+  print: 24.4,
+  printHold: 25.1,
+  end: 25.7,
 } as const;
 
+/** After SHIFT-01's story, every other shoe gets a chapter: a cut, then time to show off. */
+export const LINEUP: ModelId[] = ['skid', 'stomp', 'slip', 'spring', 'scout', 'spike', 'siesta'];
+export const CHAPTER = (at.buy - at.line) / LINEUP.length;
+export const CUT = 0.62;
+export const chapterAt = (i: number) => at.line + i * CHAPTER;
+
 export interface Look {
+  /** Which shoe this side of the slash shows. 'mine' is the one the visitor is trying on. */
+  model: ModelId | 'mine';
   /** 0 pencil, 1 real, 2 screen print. */
   mode: 0 | 1 | 2;
-  world: string;
-  type: string;
-  /** Left out where the visitor's own colorway is worn. */
+  /** Left out where the shoe brings its own world. */
+  world?: string;
+  type?: string;
+  /** Left out where the shoe wears the visitor's choice of colour. */
   way?: ColorwayId;
   /** Moving wallpaper: which kind, how strong, in what ink. */
   pat?: [number, number];
@@ -40,28 +48,28 @@ const INK = '#141416';
 /** The floor of the flat shop. The last slash, the bubble and the shop all share it. */
 export const SHOP = '#ffcf1f';
 /** Each shoe moves the wallpaper its own way: bars, checker, burst, waves. */
-export const PATTERN: Record<ModelId, number> = { shift: 1, skid: 2, stomp: 3, slip: 4 };
-export const worldOf = (model: ModelId, way: ColorwayId): Look => {
+export const PATTERN: Record<ModelId, number> = { shift: 1, skid: 2, stomp: 3, slip: 4, spring: 5, scout: 6, spike: 7, siesta: 8 };
+export const worldOf = (model: ModelId, way: ColorwayId) => {
   const w = wayOf(model, way);
-  return { mode: 1, world: w.world, type: w.type, pat: [PATTERN[model], 0.3], ink: w.inks[1] };
+  return { world: w.world, type: w.type, pat: [PATTERN[model], 0.42] as [number, number], ink: w.inks[1] };
 };
 const looks = {
-  paper: { mode: 0, world: PAPER, type: INK },
-  orange: { mode: 1, world: '#ff6a1e', type: INK, way: '01' },
-  charcoal: { mode: 1, world: '#1d1e21', type: '#2c2d31', way: '01' },
-  lime: { mode: 1, world: '#b9ee1e', type: '#a5d912', way: '01' },
-  shelf: { mode: 1, world: PAPER, type: '#ded4c3' },
-  print: { mode: 2, world: SHOP, type: INK, pat: [3, 1], ink: '#ffb800' },
+  paper: { model: 'shift', mode: 0, world: PAPER, type: INK },
+  orange: { model: 'shift', mode: 1, world: '#ff6a1e', type: INK, way: '01' },
+  charcoal: { model: 'shift', mode: 1, world: '#1d1e21', type: '#2c2d31', way: '01' },
+  lime: { model: 'shift', mode: 1, world: '#b9ee1e', type: '#a5d912', way: '01' },
+  shelf: { model: 'mine', mode: 1, world: PAPER, type: '#ded4c3' },
+  print: { model: 'mine', mode: 2, world: SHOP, type: INK, pat: [3, 1], ink: '#ffb800' },
 } satisfies Record<string, Look>;
 
-/** Each slash: when it crosses, and what it leaves behind it. `null` means the visitor's colorway. */
-export const slashes: { from: number; to: number; stop?: number; until?: number; look: Look | null }[] = [
+/** Each slash: when it crosses, and what it leaves behind it. */
+export const slashes: { from: number; to: number; stop?: number; until?: number; look: Look }[] = [
   { from: at.cut, to: at.real - 0.15, look: looks.orange },
   // This one stops halfway while the shoe is apart: half built, half drawn.
   { from: at.apart, to: at.close + 0.5, stop: at.apartHold, until: at.close - 0.05, look: looks.paper },
   { from: at.close + 0.55, to: at.mesh - 0.15, look: looks.charcoal },
   { from: at.sole, to: at.soleHold - 0.1, look: looks.lime },
-  { from: at.colors, to: at.colorsHold - 0.05, look: null },
+  ...LINEUP.map((model, i) => ({ from: chapterAt(i), to: chapterAt(i) + CUT, look: { model, mode: 1 as const } })),
   { from: at.buy, to: at.buyHold - 0.05, look: looks.shelf },
   { from: at.print, to: at.printHold - 0.05, look: looks.print },
 ];
@@ -117,11 +125,17 @@ const wide: Key[] = [
   { t: at.soleHold, az: 0, el: 0.12, dist: 7.6, tx: 0, ty: 0.75, tz: 0, sx: 0.16, sy: 0, y: 0.35, roll: -1.42, pitch: 0.34, shadow: 0, print: 0 },
   { t: at.stamp - 0.25, az: 0.06, el: 0.14, dist: 7.6, tx: 0, ty: 0.75, tz: 0, sx: 0.16, y: 0.35, roll: -1.5, pitch: 0.4, shadow: 0, print: 0 },
   { t: at.stamp + 0.3, az: -0.1, el: 0.62, dist: 8.8, tx: 0, ty: 0.3, sx: 0.14, sy: 0, y: 0, roll: 0, pitch: 0, shadow: 1, print: 1 },
-  { t: at.colors - 0.15, az: -0.2, el: 0.66, dist: 9.6, ty: 0.55, sx: 0.14, sy: -0.05, y: 1.0, roll: 0, pitch: -0.12, shadow: 0.3, print: 1 },
-  { t: at.colorsHold, az: -0.5, el: 0.16, dist: 7.7, ty: 0.72, sx: 0, sy: 0.015, y: 0, pitch: 0, shadow: 1, print: 0, word: 1, wx: 0, wy: 0.24, ww: 1.62 },
-  { t: at.buy, az: -0.5, word: 1, sx: 0, wy: 0.24, ww: 1.62 },
-  { t: at.buyHold, az: -0.4, el: 0.2, dist: 7.9, ty: 0.72, sx: -0.27, sy: 0.02, word: 0, wy: 0.21, ww: 1.62 },
-  { t: at.print, az: -0.4, el: 0.2, dist: 7.9, ty: 0.72, sx: -0.27, sy: 0.02, y: 0, pitch: 0, word: 0 },
+  { t: at.line - 0.12, az: -0.2, el: 0.66, dist: 9.6, ty: 0.55, sx: 0.14, sy: -0.05, y: 1.0, roll: 0, pitch: -0.12, shadow: 0.3, print: 1 },
+  // The line-up. Shoes stand left and right in turn, and the camera drifts while they perform.
+  ...LINEUP.flatMap((_, i): Key[] => {
+    const side = i % 2 ? -1 : 1;
+    return [
+      { t: chapterAt(i) + CUT, az: -0.42 - side * 0.16, el: 0.15, dist: 8.3, tx: 0, ty: 0.78, tz: 0, sx: side * 0.2, sy: -0.02, y: 0, pitch: 0, shadow: 1, print: 0, word: 1, wx: 0, wy: 0.26, ww: 1.66, guides: 0 },
+      { t: chapterAt(i) + CHAPTER, az: -0.42 + side * 0.1, el: 0.2, dist: 7.9, sx: side * 0.2 },
+    ];
+  }),
+  { t: at.buyHold, az: -0.4, el: 0.2, dist: 8.3, ty: 0.72, sx: -0.25, sy: 0.07, word: 0, wy: 0.26, ww: 1.66 },
+  { t: at.print, az: -0.4, el: 0.2, dist: 8.3, ty: 0.72, sx: -0.25, sy: 0.07, y: 0, pitch: 0, word: 0 },
   { t: at.print + 0.4, word: 0, wy: 0.21, ww: 1.62 },
   { t: at.printHold, az: -0.3, el: 0.1, dist: 7.4, ty: 0.75, sx: 0.2, sy: -0.04, y: 0.15, pitch: -0.2, shadow: 0, word: 1, wx: 0, wy: 0.24, ww: 1.3 },
 ];
@@ -164,8 +178,8 @@ export function poseAt(t: number, portrait: boolean, out: Pose = { ...rest }): P
 }
 
 /** Which slash is on screen, and how far across it is (0 = still off to the right, 1 = gone past the left). */
-export function slashAt(t: number): { near: Look | null; far: Look | null; k: number } {
-  let near: Look | null = firstLook;
+export function slashAt(t: number): { near: Look; far: Look; k: number } {
+  let near: Look = firstLook;
   for (const s of slashes) {
     if (t <= s.from) return { near, far: s.look, k: 0 };
     if (t < s.to) {
@@ -178,8 +192,63 @@ export function slashAt(t: number): { near: Look | null; far: Look | null; k: nu
   return { near, far: near, k: 0 };
 }
 
-/** The giant word behind the shoe. */
-export const wordAt = (t: number, model: ModelId, way: ColorwayId) => (t < at.apart ? 'OFFSTEP' : t < at.buyHold ? wayOf(model, way).name.toUpperCase() : 'FLAT');
+/** The giant word behind the shoe, one for each side of the slash. */
+export const wordFor = (look: Look, t: number) => (t < at.apart ? 'OFFSTEP' : look.mode === 2 ? 'YOURS' : look.model === 'mine' ? '' : look.model.toUpperCase());
+
+export interface Move {
+  y: number;
+  roll: number;
+  pitch: number;
+  turn: number;
+  /** Squashed when positive, stretched when negative. */
+  squash: number;
+  shake: number;
+}
+const TAU = Math.PI * 2;
+const hop = (h: number) => 4 * h * (1 - h);
+const settle = (x: number, size: number) => (x > 0 ? size * Math.exp(-x * 9) * Math.cos(x * 30) : 0);
+/** How each shoe shows off. One loop each, in seconds, always starting and ending at rest. */
+const MOVES: Record<ModelId, (s: number) => Partial<Move>> = {
+  // Runs on the spot.
+  shift: (s) => ({ y: 0.16 * Math.abs(Math.sin((s * TAU) / 1.1)), pitch: -0.2 * Math.sin((s * TAU) / 1.1), squash: 0.03 * Math.cos((s * TAU) / 0.55) }),
+  // Crouches, kickflips, lands it.
+  skid: (s) => {
+    const u = s % 2.9;
+    const h = Math.min(1, Math.max(0, (u - 0.45) / 0.85));
+    return { y: 1.15 * hop(h), roll: -TAU * ease(h), pitch: -0.4 * Math.sin(h * Math.PI), squash: 0.1 * Math.sin(Math.min(1, u / 0.45) * Math.PI) + settle(u - 1.3, 0.13) };
+  },
+  // Goes up slowly. Comes down all at once.
+  stomp: (s) => {
+    const u = s % 2.1;
+    const up = ease(u / 0.95);
+    const down = Math.min(1, Math.max(0, (u - 1.12) / 0.13)) ** 2;
+    return { y: 0.95 * (up - down), pitch: -0.26 * (up - down), squash: settle(u - 1.25, 0.15), shake: settle(u - 1.25, 1) };
+  },
+  // Floats.
+  slip: (s) => ({ y: 0.34 + 0.16 * Math.sin((s * TAU) / 3.4), roll: 0.13 * Math.sin((s * TAU) / 4.3), pitch: 0.11 * Math.sin((s * TAU) / 3.4 + 0.9), turn: 0.16 * Math.sin((s * TAU) / 6) }),
+  // Bounces, and enjoys it.
+  spring: (s) => {
+    const u = (s % 1.05) / 1.05;
+    const h = Math.max(0, (u - 0.24) / 0.76);
+    return { y: 1.05 * hop(h), pitch: 0.12 * Math.sin((s * TAU) / 2.1), squash: u < 0.24 ? 0.2 * Math.sin((u / 0.24) * Math.PI) : -0.07 * hop(h) * Math.abs(1 - 2 * h) * 2 };
+  },
+  // Climbs: toe up, one careful step after another.
+  scout: (s) => {
+    const u = (s % 1.5) / 1.5;
+    return { y: 0.3 + 0.2 * hop(ease(u)), pitch: -0.3 - 0.14 * Math.sin(ease(u) * TAU), roll: 0.05 * Math.sin((s * TAU) / 3) };
+  },
+  // Winds up, then spins on its teeth.
+  spike: (s) => {
+    const u = s % 3.4;
+    const k = ease((u - 0.5) / 1.7);
+    return { y: 0.4 * hop(k), turn: TAU * 2 * k - 0.35 * Math.sin(Math.min(1, u / 0.5) * Math.PI), pitch: -0.16 * hop(k), squash: settle(u - 2.2, 0.05) };
+  },
+  // Breathes. Nods off.
+  siesta: (s) => ({ pitch: 0.07 * Math.sin((s * TAU) / 5), roll: 0.16 * Math.sin((s * TAU) / 5 + 0.6), y: 0.09 + 0.05 * Math.sin((s * TAU) / 5), squash: 0.035 * Math.sin((s * TAU) / 2.5) }),
+};
+export const moveAt = (model: ModelId, s: number): Move => ({ y: 0, roll: 0, pitch: 0, turn: 0, squash: 0, shake: 0, ...MOVES[model](s) });
+/** How much of its move a shoe is allowed at this point in the story. */
+export const energyAt = (t: number) => (t < at.apart ? ease((t - at.real + 0.4) / 0.5) * ease((at.apart - t) / 0.3) : ease((t - at.line - 0.2) / 0.3) * ease((at.buy + 0.4 - t) / 0.4));
 
 const drop = (x: number) => Math.min(1, Math.max(0, x)) ** 2.4;
 /** The packing scene, in seconds. It runs on a clock at the checkout, not on scroll. */

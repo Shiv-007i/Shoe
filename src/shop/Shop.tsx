@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { film } from '../clock';
 import { ColorwayId, MODELS, Model } from '../models';
-import { set } from '../store';
+import { set, setWay, useStore } from '../store';
+import { Rail } from '../Rail';
 import { Art } from './Art';
 import { Buy } from './Buy';
 import { Sticker } from './Sticker';
@@ -14,12 +15,12 @@ interface PosterProps {
   i: number;
   live: boolean;
   flat: boolean;
-  see: (m: Model, way: ColorwayId) => void;
+  see: (m: Model) => void;
   onFocus: (e: React.FocusEvent) => void;
 }
 function Poster({ m, i, live, flat, see, onFocus }: PosterProps) {
-  const [way, setWay] = useState<ColorwayId>('01');
-  const [ground, setGround] = useState<ColorwayId>('01');
+  const way = useStore().ways[m.id];
+  const [ground, setGround] = useState(way);
   const [ink, setInk] = useState<{ x: number; y: number } | null>(null);
   const root = useRef<HTMLElement>(null);
   const w = m.ways.find((x) => x.id === way)!;
@@ -27,7 +28,7 @@ function Poster({ m, i, live, flat, see, onFocus }: PosterProps) {
   const pick = (id: ColorwayId, chip: HTMLElement) => {
     const a = root.current!.getBoundingClientRect();
     const b = chip.getBoundingClientRect();
-    setWay(id);
+    setWay(m.id, id);
     // A drop of the new ink spreads out from the chip that was pressed.
     if (flat || matchMedia('(prefers-reduced-motion: reduce)').matches) setGround(id);
     else setInk({ x: b.left + b.width / 2 - a.left, y: b.top + b.height / 2 - a.top });
@@ -37,7 +38,7 @@ function Poster({ m, i, live, flat, see, onFocus }: PosterProps) {
     setInk(null);
   };
   return (
-    <section ref={root} onFocus={onFocus} id={`shop-${m.id}`} className={`poster p-${m.id} ${live ? 'live' : ''}`} style={{ background: g.world, color: g.type, zIndex: i + 1 }}>
+    <section ref={root} onFocus={onFocus} id={`shop-${m.id}`} className={`poster p-${m.id} ${i % 2 ? 'flip' : ''} ${live ? 'live' : ''}`} style={{ background: g.world, color: g.type, zIndex: i + 1 }}>
       {ink && <span key={way} className="ink-drop" style={{ left: ink.x, top: ink.y, background: w.world }} onAnimationEnd={settle} />}
       <Art model={m.id} inks={w.inks} />
       <p className="giant" aria-hidden="true">{m.code.split('-')[0]}</p>
@@ -50,23 +51,25 @@ function Poster({ m, i, live, flat, see, onFocus }: PosterProps) {
       <div className="ticket">
         <h3 tabIndex={-1}>{m.code}</h3>
         <p className="price">{rupees(m.price)}</p>
+        <p className="why">{m.pitch}</p>
         <p className="line-2d">{m.line}</p>
         <div className="row">
           <Ways name={`shop-${m.id}`} model={m.id} way={way} onPick={pick} />
           <p aria-live="polite"><b>{w.name}</b><br />{w.look}</p>
         </div>
         <Buy id={`shop-${m.id}`} model={m.id} way={way} />
-        {!flat && <button className="text-button" onClick={() => see(m, way)}>Look at it in 3D</button>}
+        {!flat && <button className="text-button" onClick={() => see(m)}>Look at it in 3D</button>}
       </div>
     </section>
   );
 }
 
-/** The flat shop. Everything past the last slash is two-dimensional, including the buildings. */
+/** The shop: a page of its own, and completely flat. */
 export function Shop({ flat, see, back }: { flat: boolean; see: () => void; back: () => void }) {
   const wall = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLElement>(null);
   const [now, setNow] = useState(-1);
+  const { ways } = useStore();
   useEffect(() => {
     let raf = 0;
     const look = () => {
@@ -74,16 +77,16 @@ export function Shop({ flat, see, back }: { flat: boolean; see: () => void; back
       const a = wall.current!.getBoundingClientRect();
       const i = Math.floor((innerHeight * 0.45 - a.top) / innerHeight);
       setNow(a.bottom < 0 ? MODELS.length : Math.max(-1, Math.min(MODELS.length - 1, i)));
-      // Arriving by scroll builds the shop too, once enough of it is showing.
-      if (top.current!.getBoundingClientRect().top < innerHeight * 0.55) top.current!.classList.add('built');
-      else if (top.current!.getBoundingClientRect().top > innerHeight) top.current!.classList.remove('built');
     };
     const f = () => void (raf ||= requestAnimationFrame(look));
     look();
+    // A visitor who lands here directly sees it built as well. The bubble builds it itself.
+    const late = setTimeout(() => top.current?.classList.add('built'), 60);
     addEventListener('scroll', f, { passive: true });
     addEventListener('resize', f);
     return () => {
       cancelAnimationFrame(raf);
+      clearTimeout(late);
       removeEventListener('scroll', f);
       removeEventListener('resize', f);
     };
@@ -106,19 +109,27 @@ export function Shop({ flat, see, back }: { flat: boolean; see: () => void; back
         <svg className="shop-rays" viewBox="-800 -450 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           {Array.from({ length: 20 }, (_, i) => <path key={i} d="M0 0 1300 -100V100Z" fill="#ffb800" transform={`rotate(${i * 18})`} />)}
         </svg>
-        <h2 tabIndex={-1} aria-label="The flat shop">
-          {['THE', 'FLAT', 'SHOP'].map((word, r) => (
+        <h2 tabIndex={-1} aria-label="Treat your feet">
+          {['TREAT', 'YOUR', 'FEET'].map((word, n) => (
             <span key={word} aria-hidden="true">
-              {[...word].map((c, i) => <i key={i} style={{ '--d': `${0.12 + r * 0.14 + i * 0.045}s` } as React.CSSProperties}>{c}</i>)}
+              {[...word].map((c, i) => <i key={i} style={{ '--d': `${0.12 + n * 0.14 + i * 0.045}s` } as React.CSSProperties}>{c}</i>)}
             </span>
           ))}
         </h2>
-        <p className="shop-line">Same shoes. Less depth.</p>
-        <ul className="shelf">
+        <div className="mood">
+          <p className="hand">They have carried you everywhere. Say thank you.</p>
+          <h3>Today I am</h3>
+          <ul>
+            {MODELS.map((m, i) => (
+              <li key={m.id}><button style={{ '--world': m.ways[0].world, '--type': m.ways[0].type } as React.CSSProperties} onClick={() => goto(i)}>{m.mood}</button></li>
+            ))}
+          </ul>
+        </div>
+        <ul className="shelf" tabIndex={0} aria-label="All eight shoes">
           {MODELS.map((m, i) => (
-            <li key={m.id} style={{ '--d': `${0.5 + i * 0.11}s` } as React.CSSProperties}>
+            <li key={m.id} style={{ '--d': `${0.4 + i * 0.09}s` } as React.CSSProperties}>
               <button onClick={() => goto(i)}>
-                <Sticker model={m.id} way="01" />
+                <Sticker model={m.id} way={ways[m.id]} />
                 <b>{m.code}</b>
                 <span>{rupees(m.price)}</span>
               </button>
@@ -127,17 +138,18 @@ export function Shop({ flat, see, back }: { flat: boolean; see: () => void; back
         </ul>
       </header>
       <div className="ribbon" aria-hidden="true">
-        <p>{'FOUR SHOES / NO DEPTH / ALL FEELING / '.repeat(8)}</p>
+        <p>{'EIGHT SHOES / TWO FEET / NO EXCUSES / '.repeat(8)}</p>
       </div>
       <div className="wall" ref={wall}>
         {MODELS.map((m, i) => (
-          <Poster key={m.id} m={m} i={i} flat={flat} onFocus={surface(i)} live={now === i || now === i - 1} see={(x, way) => (set({ model: x.id, way }), see())} />
+          <Poster key={m.id} m={m} i={i} flat={flat} onFocus={surface(i)} live={now === i || now === i - 1} see={(x) => (set({ model: x.id }), see())} />
         ))}
       </div>
+      <Rail label="Posters" now={now >= MODELS.length ? -1 : now} go={goto} items={MODELS.map((m) => ({ id: m.id, name: m.code }))} />
       <footer className="end-2d">
-        <h2>That’s the whole wall.</h2>
+        <h2>Your old pair knows.</h2>
         <div className="end-row">
-          <button className="button dark" onClick={() => goto(0)}>Walk past it again</button>
+          <button className="button dark" onClick={() => goto(0)}>Pick a pair</button>
           <button className="button" onClick={back}>{flat ? 'Back to the start' : 'Back into 3D'}</button>
         </div>
         <p className="small">

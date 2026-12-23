@@ -13,7 +13,8 @@ export interface Line {
 interface State {
   /** The shoe on the stand in the 3D film. */
   model: ModelId;
-  way: ColorwayId;
+  /** The colour each shoe is wearing, everywhere on the site. */
+  ways: Record<ModelId, ColorwayId>;
   /** One size for every shoe: it is the same foot. */
   size: number | null;
   bag: Line[];
@@ -40,7 +41,7 @@ function savedBag(): Line[] {
   }
 }
 
-let state: State = { model: 'shift', way: '01', size: null, bag: savedBag(), order: null, panel: null };
+let state: State = { model: 'shift', ways: Object.fromEntries(MODELS.map((m) => [m.id, '01'])) as State['ways'], size: null, bag: savedBag(), order: null, panel: null };
 const subs = new Set<() => void>();
 export const get = () => state;
 export function set(next: Partial<State>) {
@@ -58,6 +59,8 @@ export const subscribe = (f: () => void) => {
   return () => void subs.delete(f);
 };
 export const useStore = () => useSyncExternalStore(subscribe, get);
+
+export const setWay = (model: ModelId, way: ColorwayId) => set({ ways: { ...state.ways, [model]: way } });
 
 export function addToBag(model: ModelId, way: ColorwayId, size: number) {
   const same = state.bag.find((l) => l.model === model && l.way === way && l.size === size);

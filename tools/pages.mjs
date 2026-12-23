@@ -1,5 +1,5 @@
 // Screenshots of the real page at moments of the story: node tools/pages.mjs out.jpg 1440x810 0 1.1 14.2
-// Shots are times in the film, or s0..s6 for screens into the flat shop, or i0.9 for seconds into the opening.
+// Shots are times in the film, or s0..s9 for screens down the shop page (after any film times), or i0.9 for seconds into the opening.
 // FLAT=1 shows the reduced-motion version (times are then ignored: give scene ids).
 import { chromium } from '@playwright/test';
 
@@ -26,8 +26,11 @@ for (const s of shots.filter((s) => !s.startsWith('i'))) {
   await page.evaluate((v) => {
     const el = document.getElementById(v);
     if (el) return el.scrollIntoView();
-    if (v[0] === 's') return scrollTo(0, document.getElementById('shop').offsetTop + +v.slice(1) * innerHeight);
-    scrollTo(0, (+v / 17.1) * document.querySelector('main').offsetHeight);
+    if (v[0] === 's') {
+      if (!document.getElementById('shop')) location.hash = '#/shop';
+      return new Promise((f) => setTimeout(() => f(scrollTo(0, +v.slice(1) * innerHeight)), document.getElementById('shop')?.dataset.seen ? 0 : 2400));
+    }
+    scrollTo(0, (+v / 26.7) * document.querySelector('main').offsetHeight);
   }, s);
   await page.waitForTimeout(1000);
   imgs.push((await page.screenshot({ type: 'jpeg', quality: 90 })).toString('base64'));

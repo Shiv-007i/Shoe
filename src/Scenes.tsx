@@ -1,13 +1,13 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { film } from './clock';
-import { MODELS, wayOf } from './models';
-import { Models } from './shop/Models';
+import { Lineup } from './Lineup';
+import { ModelId } from './models';
+import { Reel } from './shop/Reel';
 import { Product } from './shop/Product';
 import { Sticker } from './shop/Sticker';
-import { Ways } from './shop/Ways';
 import { NOTES } from './stage/notes';
 import { at } from './stage/story';
-import { set, useStore } from './store';
+import { useStore } from './store';
 
 interface SceneProps {
   id: string;
@@ -23,7 +23,7 @@ interface SceneProps {
   children: ReactNode;
 }
 
-function Scene({ id, from, to, on = from, off = to, flat, still, className = '', world, children }: SceneProps) {
+export function Scene({ id, from, to, on = from, off = to, flat, still, className = '', world, children }: SceneProps) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     if (flat) return;
@@ -143,9 +143,8 @@ function Swatches({ flat }: { flat: boolean }) {
   );
 }
 
-export function Scenes({ flat, toFilm, toShop }: { flat: boolean; toFilm: (id: string, t: number) => void; toShop: () => void }) {
-  const { model, way } = useStore();
-  const w = wayOf(model, way);
+export function Scenes({ flat, toFilm, toShop }: { flat: boolean; toFilm: (id: string, t: number) => void; toShop: (shoe?: ModelId) => void }) {
+  const { model, ways } = useStore();
   const drag = useRef<number | null>(null);
   const turn = {
     onPointerDown: (e: React.PointerEvent) => {
@@ -167,7 +166,7 @@ export function Scenes({ flat, toFilm, toShop }: { flat: boolean; toFilm: (id: s
         <div className="hello">
           <p className="hand big">SHIFT-01</p>
           <p>It starts as a drawing. Scroll, and it gets real.</p>
-          <button className="button dark" onClick={toShop}>Shop all {MODELS.length === 4 ? 'four' : MODELS.length}</button>
+          <button className="button dark" onClick={() => toShop()}>See all eight</button>
         </div>
         {!flat && <p className="hand cue" aria-hidden="true">scroll, don’t blink</p>}
       </Scene>
@@ -191,39 +190,28 @@ export function Scenes({ flat, toFilm, toShop }: { flat: boolean; toFilm: (id: s
         <Swatches flat={flat} />
       </Scene>
 
-      <Scene id="sole" from={at.sole} to={at.colors} on={at.soleHold - 0.25} off={at.colors - 0.02} flat={flat} still="./stills/sole.webp" className="w-lime">
+      <Scene id="sole" from={at.sole} to={at.line} on={at.soleHold - 0.25} off={at.line - 0.02} flat={flat} still="./stills/sole.webp" className="w-lime">
         <div className="side">
           <h2 tabIndex={-1}>Leaves a&nbsp;mark.</h2>
           <p>Every lug is a different shape, so no two steps look the same from behind. Good. Let them follow.</p>
         </div>
       </Scene>
 
-      <Scene id="colors" from={at.colors} to={at.buy} on={at.colorsHold - 0.25} off={at.buy + 0.1} flat={flat} className="w-way" world={flat ? w.world : undefined}>
-        <h2 className="sr" tabIndex={-1}>Four shoes, three colorways each</h2>
-        {flat && <Sticker model={model} way={way} className="solo" />}
-        <div className="turn" {...turn} aria-hidden="true" />
-        <div className="picker" style={{ color: w.type }}>
-          <Models name="scene-model" />
-          <p aria-live="polite">
-            <b>{w.name}</b> {w.look}
-          </p>
-          <Ways large name="scene-way" model={model} way={way} onPick={(id) => set({ way: id })} />
-          <button className="button dark" onClick={() => toFilm('buy', at.buyHold + 0.25)}>Get this one</button>
-        </div>
-      </Scene>
+      <Lineup flat={flat} toFilm={toFilm} toShop={toShop} />
 
       <Scene id="buy" from={at.buy} to={at.print} on={at.buyHold - 0.35} off={at.print + 0.1} flat={flat} className="w-paper">
-        {flat && <Sticker model={model} way={way} className="solo" />}
+        {flat && <Sticker model={model} way={ways[model]} className="solo" />}
         <div className="turn half" {...turn} aria-hidden="true" />
         {!flat && <Peel />}
+        <Reel />
         <Product />
       </Scene>
 
       <Scene id="print" from={at.print} to={at.end} on={at.printHold - 0.3} off={at.end + 0.4} flat={flat} still="./stills/print.webp" className="w-shop">
         <div className="side">
-          <h2 className={flat ? '' : 'sr'} tabIndex={-1}>Now it’s flat.</h2>
-          <p>First it was a drawing. Then it was real. Keep going and it’s a poster, and posters are for sale.</p>
-          <button className="button dark" onClick={toShop}>Go to the shop</button>
+          <h2 className={flat ? '' : 'sr'} tabIndex={-1}>They could be yours.</h2>
+          <p>You have seen what they do. Now picture your Monday with them in it.</p>
+          <button className="button dark" onClick={() => toShop()}>Go and get them</button>
         </div>
       </Scene>
     </main>

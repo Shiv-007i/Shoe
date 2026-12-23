@@ -1,13 +1,13 @@
 import {
-  Box3, BoxGeometry, BufferGeometry, CanvasTexture, DirectionalLight, DoubleSide, Euler, GLSL3, Group, HalfFloatType, LinearFilter, Mesh, MeshStandardMaterial,
+  Box3, BoxGeometry, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Euler, GLSL3, Group, HalfFloatType, LinearFilter, Mesh, MeshStandardMaterial,
   NearestFilter, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Quaternion, SRGBColorSpace, Scene, ShaderMaterial, ShadowMaterial, Texture, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import { ShoePart, loadShoe } from '../shoe/load';
-import { ColorwayId, ModelId, modelOf } from '../models';
+import { ColorwayId, MODELS, ModelId, modelOf } from '../models';
 import { ShoeMaterials, makeMaterials } from '../shoe/materials';
 import { makeComposite } from './composite';
 import { inkMaterial, inkUniforms } from './ink';
-import { Look, Pose, at, ease, packAt, poseAt, slashAt, wordAt, worldOf } from './story';
+import { Look, Pose, at, ease, energyAt, moveAt, packAt, poseAt, slashAt, wordFor, worldOf } from './story';
 import { NOTES } from './notes';
 import { makeStudio } from './studio';
 
@@ -26,9 +26,11 @@ const floorShader = (body: string) => ({
   fragmentShader: body,
 });
 
-interface Worn {
+export type Ways = Record<ModelId, ColorwayId>;
+/** The shoe being tried on, and the colour every shoe is wearing. */
+interface Outfit {
   model: ModelId;
-  way: ColorwayId;
+  ways: Ways;
 }
 
 export class Stage {
@@ -39,6 +41,8 @@ export class Stage {
     steady: false,
     /** Seconds into the packing scene, or null when nobody is checking out. */
     pack: null as number | null,
+    /** The pair being packed. */
+    parcel: { model: 'shift', way: '01' } as { model: ModelId; way: ColorwayId },
   };
   /** Read by the page: where each note's anchor sits, in CSS pixels. */
   anchors = NOTES.map(() => [0, 0] as [number, number]);
@@ -54,6 +58,7 @@ export class Stage {
   private post = makeComposite();
   private mats: ShoeMaterials;
   private realRT = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 });
+  private realRT2 = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 });
   private inkRT = new WebGLRenderTarget(4, 4, { type: HalfFloatType, count: 3, minFilter: NearestFilter, magFilter: LinearFilter });
   private printRT = new WebGLRenderTarget(1024, 512, { generateMipmaps: true });
   private shoe = new Group();
@@ -73,9 +78,9 @@ export class Stage {
   private h = 1;
   private dpr = 1;
   private born = -1;
-  private sweep: { from: Worn; to: Worn; k: number } | null = null;
-  private worn: Worn = { model: 'shift', way: '01' };
-  private hop = 1;
+  private sweep: { from: Outfit; to: Outfit; k: number } | null = null;
+  private worn: Outfit = { model: 'shift', ways: Object.fromEntries(MODELS.map((m) => [m.id, '01'])) as Ways };
+  private shake = 0;
   private clock = 0;
   private lastT = 0;
   private speed = 0;
@@ -94,7 +99,7 @@ export class Stage {
     gl.shadowMap.enabled = true;
     gl.shadowMap.autoUpdate = false;
     this.mats = makeMaterials(lite);
-    this.realRT.samples = lite ? 2 : 4;
+    this.realRT.samples = this.realRT2.samples = lite ? 2 : 4;
     this.scene.environment = makeStudio(gl);
     this.scene.environmentIntensity = 0.95;
     this.key.position.set(-2.6, 5.4, 3.6);
@@ -214,10 +219,10 @@ export class Stage {
 
   /** Puts one shoe on the stand and the others away. */
   private show(id: ModelId) {
-    if (!this.bodies.has(id)) id = 'shift';
+    // A shoe that is still on its way leaves the stand empty for a moment.
+    if (!this.bodies.has(id)) void this.fetchModel(id).catch(() => {});
     for (const [k, b] of this.bodies) b.shoe.visible = b.ink.visible = k === id;
-    this.layers = this.bodies.get(id)?.layers ?? this.layers;
-    return id;
+    this.layers = this.bodies.get(id)?.layers ?? new Map();
   }
 
   /** Reads the real outsole from below, so the footprint is the shoe's own. */
@@ -365,7 +370,7 @@ export class Stage {
         g.fontStretch = 'ultra-expanded';
       };
       set(100);
-      const size = Math.min((c.width * 0.95 * 100) / g.measureText(text).width, c.height * 1.18);
+      const size = Math.min((c.width * 0.95 * 100) / g.measureText(text).width, c.height * 0.98);
       set(size);
       g.fillStyle = '#fff';
       g.textBaseline = 'alphabetic';
@@ -390,6 +395,7 @@ export class Stage {
     const W = Math.round(w * dpr);
     const H = Math.round(h * dpr);
     this.realRT.setSize(W, H);
+    this.realRT2.setSize(W, H);
     this.inkRT.setSize(W, H);
     this.post.uniforms.uRes.value.set(W, H);
     this.post.uniforms.uDpr.value = dpr;
@@ -403,149 +409,160 @@ export class Stage {
     this.born = performance.now();
   }
 
-  /** Changes the shoe on the stand. A new design hops in; a new colour is swept on by the slash. */
-  async wear(model: ModelId, way: ColorwayId, instant = false) {
-    this.wanted = { model, way };
+  /** Dresses the shoes. What changed on the stage in front of you is swept on by the slash. */
+  async wear(model: ModelId, ways: Ways, instant = false) {
+    const to: Outfit = { model, ways };
+    this.wanted = to;
     if (!this.bodies.has(model)) {
       await this.fetchModel(model);
       // Somebody may have picked another shoe while this one was loading.
-      if (this.wanted.model !== model || this.wanted.way !== way) return;
+      if (this.wanted !== to) return;
     }
-    if (model === this.worn.model && way === this.worn.way && !this.sweep) return;
-    const to = { model, way };
-    if (instant) {
-      this.sweep = null;
-      this.hop = 1;
-    } else {
-      this.sweep = { from: this.sweep && this.sweep.k > 0.5 ? this.sweep.to : this.worn, to, k: 0 };
-      if (model !== this.worn.model) this.hop = 0;
-    }
+    const same = model === this.worn.model && MODELS.every((m) => ways[m.id] === this.worn.ways[m.id]);
+    if (same) return;
+    this.sweep = instant ? null : { from: this.sweep && this.sweep.k > 0.5 ? this.sweep.to : this.worn, to, k: 0 };
     this.worn = to;
     this.last = '';
   }
-  private wanted: Worn = { model: 'shift', way: '01' };
+  private wanted: Outfit = this.worn;
+  get outfit() {
+    return this.worn.ways;
+  }
 
   turn(by: number) {
     this.spinTo += by;
   }
 
-  private look(l: Look | null, worn: Worn, on: ModelId): Look & { way: ColorwayId } {
-    const mine = worn.model === on ? worn.way : '01';
-    return { ...(l ?? worldOf(worn.model, worn.way)), way: l?.way && on === 'shift' ? l.way : mine };
+  /** Fills in what a side of the slash leaves to the shoe, or to the visitor. */
+  private side(l: Look, o: Outfit) {
+    const model = l.model === 'mine' ? o.model : l.model;
+    const way = l.way ?? o.ways[model];
+    return { mode: l.mode, model, way, ...worldOf(model, way), ...(l.world ? { world: l.world, type: l.type!, pat: l.pat, ink: l.ink } : {}) };
+  }
+
+  /** Stands a shoe in its pose, with as much of its own move as the scene allows. */
+  private stand(model: ModelId, p: Pose, energy: number) {
+    const m = moveAt(model, this.clock);
+    const e = this.input.steady || this.input.still ? 0 : energy;
+    const q = new Quaternion().setFromEuler(new Euler(p.roll + m.roll * e, p.turn + this.spin + m.turn * e, p.pitch + m.pitch * e, 'YZX'));
+    const pivot = new Vector3(0, 0.62, 0);
+    const y = p.y + m.y * e;
+    const s = m.squash * e;
+    for (const g of [this.shoe, this.inkShoe]) {
+      g.scale.set(1 + s * 0.5, 1 - s, 1 + s * 0.5);
+      g.quaternion.copy(q);
+      g.position.copy(pivot).sub(pivot.clone().applyQuaternion(q));
+      g.position.y += y;
+    }
+    this.blob.uShade.value = p.shadow * (1 - p.apart * 0.45) * Math.max(0, 1 - y * 0.7);
+    this.blob.uSpread.value = 1 + y * 0.35;
+    this.shake = m.shake * e;
+    this.shoe.updateMatrixWorld(true);
+  }
+
+  /** Points the camera. Tall shoes need it a step further back. */
+  private aim(p: Pose, model: ModelId, packing: boolean, portrait: boolean, shape: number) {
+    const aspect = this.w / this.h;
+    const near = p.dist < 4;
+    const fit = portrait ? Math.max(1, 0.462 / aspect) : Math.max(1, 1 / shape);
+    const tall = packing ? 0 : ({ stomp: 0.3, scout: 0.16, spring: 0.1 } as Partial<Record<ModelId, number>>)[model] ?? 0;
+    const dist = p.dist * (near ? 1 : fit) * (1 + tall);
+    const az = p.az + this.lean[0] * 0.07;
+    const el = p.el - this.lean[1] * 0.035;
+    const ty = p.ty + tall * 1.4;
+    const { cam } = this;
+    cam.aspect = aspect;
+    cam.position.set(p.tx + Math.sin(az) * Math.cos(el) * dist, ty + Math.sin(el) * dist, p.tz + Math.cos(az) * Math.cos(el) * dist);
+    cam.lookAt(p.tx, ty, p.tz);
+    cam.setViewOffset(this.w, this.h, -p.sx * this.h * shape, (p.sy + this.shake * 0.012) * this.h, this.w, this.h);
+    cam.updateMatrixWorld();
   }
 
   frame(dt: number) {
-    const { input } = this;
+    const { input, gl } = this;
     const t = input.t;
-    const portrait = this.w / this.h < 0.8;
-    const packing = input.pack !== null;
-    const p = (this.pose = packing ? packAt(input.pack!, portrait, this.worn.model === 'stomp', { ...this.pose }) : poseAt(t, portrait, this.pose));
-    const showroom = !packing && t > at.colorsHold - 0.4 && t < at.print + 0.2;
-    this.speed = input.steady || input.still || packing ? 0 : damp(this.speed, Math.min(1, Math.abs(t - this.lastT) / Math.max(dt, 0.004) / 1.7), 7, dt);
-    if (this.speed < 0.004) this.speed = 0;
-    this.lastT = t;
-    if (this.hop < 1) {
-      this.hop = input.still ? 1 : Math.min(1, this.hop + dt / 0.85);
-      p.y += Math.sin(this.hop * Math.PI) * 1.5;
-      p.turn += ease(this.hop) * Math.PI * 2;
-    }
-    // The story is always told with SHIFT-01. From the colorways on, it is the visitor's shoe.
-    const mid = (at.colors + at.colorsHold - 0.05) / 2;
-    const next = packing ? this.worn.model : t < mid ? 'shift' : this.hop < 0.5 && this.sweep ? this.sweep.from.model : this.worn.model;
-    const on = this.show(next);
-    if (!showroom) this.spinTo = 0;
+    const aspect = this.w / this.h;
+    const portrait = aspect < 0.8;
+    // Scenes are composed for 16:9. Other shapes keep the same proportions across the width.
+    const shape = portrait ? 1 : Math.min(1.3, aspect / (16 / 9));
+    const parcel = input.pack === null ? null : input.parcel;
+    const packing = parcel !== null;
+    const p = (this.pose = packing ? packAt(input.pack!, portrait, parcel.model === 'stomp' || parcel.model === 'scout', { ...this.pose }) : poseAt(t, portrait, this.pose));
+    const alive = !input.steady && !input.still;
+    if (alive) this.clock += dt;
+    if (packing || t < at.buyHold - 0.4 || t > at.print + 0.2) this.spinTo = 0;
     this.spin = input.still ? this.spinTo : damp(this.spin, this.spinTo, 7, dt);
     this.lean[0] = damp(this.lean[0], input.pointer[0], 3, dt);
     this.lean[1] = damp(this.lean[1], input.pointer[1], 3, dt);
+    this.speed = !alive || packing ? 0 : damp(this.speed, Math.min(1, Math.abs(t - this.lastT) / Math.max(dt, 0.004) / 1.7), 7, dt);
+    if (this.speed < 0.004) this.speed = 0;
+    this.lastT = t;
     const draw = this.born < 0 ? 0 : input.still ? 1 : Math.min(1, (performance.now() - this.born) / 2100);
+    const energy = packing ? 0 : energyAt(t);
 
-    // Which slash is in play: the story's, the visitor's colour change, or the one they drag.
-    let { near, far, k } = packing ? { near: null, far: null, k: 0 } : slashAt(t);
-    let wayA = this.worn;
-    let wayB = this.worn;
+    // Which slash is in play: the story's, the visitor's change of shoe or colour, or the one they drag.
+    const parcelLook: Look = { model: 'mine', mode: 1 };
+    let { near, far, k } = packing ? { near: parcelLook, far: parcelLook, k: 0 } : slashAt(t);
+    let from = packing ? { model: parcel.model, ways: { ...this.worn.ways, [parcel.model]: parcel.way } } : this.worn;
+    let to = from;
     let width = 0.062 - 0.052 * ease((t - at.apart - 0.2) / 0.6) * (t < at.close + 0.5 ? 1 : 0);
     const u = this.post.uniforms;
-    const aspect = this.w / this.h;
     const reach = aspect * 0.47 + 0.17 + 0.2;
     let offset = reach - 2 * reach * k;
-    if (this.sweep) {
+    if (this.sweep && !packing) {
       this.sweep.k += dt / 0.75;
       if (this.sweep.k >= 1 || (k > 0 && k < 1) || input.still) this.sweep = null;
       else {
         far = near;
         k = ease(this.sweep.k);
-        wayA = this.sweep.from;
-        wayB = this.sweep.to;
+        from = this.sweep.from;
         offset = reach - 2 * reach * k;
       }
     }
-    const peelOn = t > at.buyHold - 0.05 && t < at.print && !this.sweep && !packing ? 1 : 0;
+    const peelOn = t > at.buyHold - 0.05 && t < at.print && !this.sweep && !packing;
     this.peel = peelOn ? damp(this.peel, input.peel, 9, input.still ? 9 : dt) * Math.min(1, (at.print - t) * 6) : 0;
     if (this.peel > 0.002) {
       far = near;
-      near = { mode: 0, world: '#ece4d6', type: '#141416' };
+      near = { model: 'mine', mode: 0, world: '#ece4d6', type: '#141416' };
       const span = portrait ? aspect * 0.5 : 0.62 * Math.min(1, aspect / (16 / 9));
-      offset = p.sx * 0.94 * (portrait ? 1 : Math.min(1.3, aspect / (16 / 9))) - span + this.peel * span * 2 + p.sy * -0.34;
+      offset = p.sx * 0.94 * shape - span + this.peel * span * 2 + p.sy * -0.34;
       k = 0.5;
       width = 0.011;
     }
-    const a = this.look(near, wayA, on);
-    const b = this.look(far, wayB, on);
+    const a = this.side(near, from);
+    const b = this.side(far, to);
     if (k <= 0) offset = 9;
     if (k >= 1) offset = -9;
+    const visA = offset > -reach - 0.1;
+    const visB = offset < reach + 0.1;
+    // Two different shoes meet at the slash, so each side is photographed on its own.
+    const pair = visA && visB && a.model !== b.model;
+    const main = visA ? a : b;
+
     u.uLine.value.set(0.9403, -0.3403, offset, k <= 0 || k >= 1 ? 0 : width);
     u.uModeA.value = a.mode;
     u.uModeB.value = b.mode;
-    u.uWorldA.value.set(a.world).convertLinearToSRGB();
-    u.uWorldB.value.set(b.world).convertLinearToSRGB();
-    u.uTypeA.value.set(a.type).convertLinearToSRGB();
-    u.uTypeB.value.set(b.type).convertLinearToSRGB();
-    u.uSlash.value.set(this.peel > 0.002 ? '#ff6a1e' : a.world === '#ff6a1e' && b.world !== '#ece4d6' ? '#141416' : b.world === '#ff6a1e' && a.mode ? '#141416' : '#ff4f12').convertLinearToSRGB();
+    const paint = (c: { value: Color }, hex: string) => c.value.set(hex).convertLinearToSRGB();
+    paint(u.uWorldA, a.world);
+    paint(u.uWorldB, b.world);
+    paint(u.uTypeA, a.type);
+    paint(u.uTypeB, b.type);
+    paint(u.uInkA, a.ink ?? a.world);
+    paint(u.uInkB, b.ink ?? b.world);
     u.uPatA.value.set(...(a.pat ?? [0, 0]));
     u.uPatB.value.set(...(b.pat ?? [0, 0]));
-    u.uInkA.value.set(a.ink ?? a.world).convertLinearToSRGB();
-    u.uInkB.value.set(b.ink ?? b.world).convertLinearToSRGB();
-    this.mats.dress(on, a.way, b.way);
+    // The slash is orange, except where orange would vanish.
+    const warm = (c: string) => c === '#ff6a1e' || c === '#e8203a';
+    paint(u.uSlash, this.peel > 0.002 ? '#ff6a1e' : a.mode && (warm(a.world) || warm(b.world)) && b.world !== '#ece4d6' ? '#141416' : '#ff4f12');
     this.mats.cut.uSweep.value.set(0.9403, -0.3403, offset, 1);
 
-    // Camera.
-    const near2 = p.dist < 4 ? 1 : 0;
-    // Scenes are composed for 16:9. Other shapes keep the same proportions across the width.
-    const shape = portrait ? 1 : Math.min(1.3, aspect / (16 / 9));
-    const fit = portrait ? Math.max(1, 0.462 / aspect) : Math.max(1, 1 / shape);
-    // The high-top needs the camera a step further back.
-    const big = on === 'stomp' && !packing ? 1 : 0;
-    const dist = p.dist * (near2 ? 1 : fit) * (1 + big * 0.3);
-    p.ty += big * 0.42;
-    const az = p.az + this.lean[0] * 0.07;
-    const el = p.el - this.lean[1] * 0.035;
-    const { cam } = this;
-    cam.aspect = aspect;
-    cam.position.set(p.tx + Math.sin(az) * Math.cos(el) * dist, p.ty + Math.sin(el) * dist, p.tz + Math.cos(az) * Math.cos(el) * dist);
-    cam.lookAt(p.tx, p.ty, p.tz);
-    cam.setViewOffset(this.w, this.h, -p.sx * this.h * shape, p.sy * this.h, this.w, this.h);
-    cam.updateMatrixWorld();
-
-    // Shoe.
-    const q = new Quaternion().setFromEuler(new Euler(p.roll, p.turn + this.spin, p.pitch, 'YZX'));
-    const pivot = new Vector3(0, 0.62, 0);
-    for (const g of [this.shoe, this.inkShoe]) {
-      g.quaternion.copy(q);
-      g.position.copy(pivot).sub(pivot.clone().applyQuaternion(q));
-      g.position.y += p.y;
-    }
-    for (const [name, groups] of this.layers) {
-      const [up, over] = LEVELS[name as ShoePart['group']];
-      for (const g of groups) g.position.set(over * p.apart, (up + 0.55) * p.apart, 0);
-    }
-    this.blob.uShade.value = p.shadow * (1 - p.apart * 0.45) * Math.max(0, 1 - p.y * 0.7);
-    this.blob.uSpread.value = 1 + p.y * 0.35;
+    // The box, the tape, the floor.
     this.cast.opacity = 0.2 * Math.max(p.shadow, p.box > 0.9 ? 1 : 0);
-    this.print.uWalk.value = Math.min(1, Math.max(0, (t - at.stamp - 0.15) / 0.75)) * p.print;
     this.print.uOn.value = ease((t - at.stamp - 0.25) / 0.1) * p.print;
+    this.print.uWalk.value = Math.min(1, Math.max(0, (t - at.stamp - 0.15) / 0.75)) * p.print;
     this.box.visible = p.box > 0.001;
     if (!packing) this.loose = null;
-    const tall = { shift: 1.12, skid: 0.92, stomp: 1.66, slip: 1.12 }[on];
+    const tall = { shift: 1.12, skid: 0.92, stomp: 1.66, slip: 1.12, spring: 1.24, scout: 1.4, spike: 1.12, siesta: 0.86 }[main.model];
     this.box.scale.set(1 + p.squash * 0.5, tall * (1 - p.squash), 1 + p.squash * 0.5);
     this.tissue.forEach((g, i) => (g.rotation.x = (i ? -1 : 1) * (1 - p.fold) * (i ? 1.75 : 2.75)));
     this.tape[0].scale.z = Math.max(0.001, Math.min(1, p.tape * 1.6));
@@ -560,55 +577,72 @@ export class Stage {
     }
     this.lid.rotation.x = -(1 - ease(p.lid)) * 1.95;
     this.shoe.visible = !packing || (input.pack! > 0.6 && p.fold < 0.96);
-    if (packing) this.nameBox(on);
-
-    this.shoe.updateMatrixWorld(true);
+    if (packing) this.nameBox(main.model);
+    this.show(main.model);
+    for (const [name, groups] of this.layers) {
+      const [up, over] = LEVELS[name as ShoePart['group']];
+      for (const g of groups) g.position.set(over * p.apart, (up + 0.55) * p.apart, 0);
+    }
+    this.stand(main.model, p, energy);
+    this.aim(p, main.model, packing, portrait, shape);
 
     // Type and construction lines.
-    const w = p.ww * Math.min(1, shape);
-    u.tWord.value = this.word(wordAt(t, this.worn.model, this.worn.way));
-    u.uWord.value.set(p.wx, p.wy, w, p.word * (t < at.apart ? 1 : ease((t - at.colors - 0.3) * 4)));
+    const wordA = packing ? '' : wordFor(near, t);
+    const wordB = packing ? '' : wordFor(far, t);
+    u.tWord.value = this.word(wordA || wordB || 'OFFSTEP');
+    u.tWord2.value = this.word(wordB || wordA || 'OFFSTEP');
+    u.uWord2.value = wordB ? 1 : 0;
+    u.uWord.value.set(p.wx, p.wy, p.ww * Math.min(1, shape), p.word * (wordA || (wordB && !visA) ? 1 : 0));
     u.uDraw.value = draw < 1 ? 1 - Math.pow(1 - draw, 1.6) : 1;
     u.uGuideInk.value = p.guides * (k > 0 && k < 1 ? 1 : a.mode ? 0 : 1);
     this.project();
 
     // Small signs of life: the pencil line trembles, the wallpaper moves. Only the last pass redraws for these.
-    const alive = !input.steady && !input.still;
-    if (alive) this.clock += dt;
     const boil = alive && (a.mode !== 1 || b.mode !== 1) ? Math.floor(this.clock * 7) % 4 : 0;
     const moving = alive && [a, b].some((l) => l.pat);
     u.uSeed.value = boil * 13.7;
     u.uTime.value = moving ? this.clock : 0;
     u.uSpeed.value = this.speed;
-
-    const scene = [t, draw, offset, this.spin, this.hop, this.lean[0].toFixed(4), this.lean[1].toFixed(4), on, this.worn.model, this.worn.way, this.peel.toFixed(4), this.w, this.h, this.dpr, input.pack].join();
+    const scene = [
+      t, draw, offset, this.spin, this.lean[0].toFixed(4), this.lean[1].toFixed(4), a.model, a.way, b.model, b.way, this.bodies.size, this.peel.toFixed(4), this.w, this.h, this.dpr, input.pack,
+      alive && energy > 0.001 ? this.clock : 0,
+    ].join();
     const sig = [scene, boil, moving ? this.clock : 0, this.speed].join();
     if (sig === this.last) return false;
     const fresh = this.last === '' || scene !== this.lastScene;
     this.last = sig;
     this.lastScene = scene;
 
-    const visA = offset > -reach - 0.1;
-    const visB = offset < reach + 0.1;
-    const real = (visA && a.mode === 1) || (visB && b.mode === 1);
-    const ink = (visA && a.mode !== 1) || (visB && b.mode !== 1);
-    const { gl } = this;
-    if (real && fresh) {
-      const shadow = [on, p.y, p.roll, p.pitch, (this.spin + p.turn).toFixed(3), p.apart, p.box, p.lid, p.fold, p.squash].join();
-      if (shadow !== this.lastShadow) {
-        gl.shadowMap.needsUpdate = true;
-        this.lastShadow = shadow;
+    if (fresh) {
+      const photograph = (side: typeof a, target: WebGLRenderTarget) => {
+        const shadow = [side.model, this.shoe.position.toArray(), this.shoe.quaternion.toArray(), this.shoe.scale.y, p.apart, p.box, p.lid, p.fold, p.squash, p.tape].join();
+        if (shadow !== this.lastShadow) {
+          gl.shadowMap.needsUpdate = true;
+          this.lastShadow = shadow;
+        }
+        gl.setRenderTarget(target);
+        gl.clear();
+        gl.render(this.scene, this.cam);
+      };
+      if ((visA && a.mode === 1) || (visB && b.mode === 1)) {
+        this.mats.dress(main.model, pair ? main.way : a.way, pair ? main.way : b.model === main.model ? b.way : main.way);
+        photograph(main, this.realRT);
+      } else this.mats.dress(main.model, a.way, b.model === main.model ? b.way : a.way);
+      if ((visA && a.mode !== 1) || (visB && b.mode !== 1)) {
+        gl.setRenderTarget(this.inkRT);
+        gl.clear();
+        gl.render(this.inkScene, this.cam);
       }
-      gl.setRenderTarget(this.realRT);
-      gl.clear();
-      gl.render(this.scene, cam);
-    }
-    if (ink && fresh) {
-      gl.setRenderTarget(this.inkRT);
-      gl.clear();
-      gl.render(this.inkScene, cam);
+      if (pair) {
+        this.show(b.model);
+        this.stand(b.model, p, energy);
+        this.aim(p, b.model, packing, portrait, shape);
+        this.mats.dress(b.model, b.way, b.way);
+        photograph(b, this.realRT2);
+      }
     }
     u.tReal.value = this.realRT.texture;
+    u.tReal2.value = (pair ? this.realRT2 : this.realRT).texture;
     u.tInk.value = this.inkRT.textures[0];
     u.tData.value = this.inkRT.textures[1];
     u.tFlat.value = this.inkRT.textures[2];
@@ -655,11 +689,11 @@ export class Stage {
       await breathe();
     }
     await Promise.all(jobs).catch(() => {});
-    for (const w of ['OFFSTEP', 'IGNITE', 'FLAT']) {
+    for (const w of ['OFFSTEP', 'YOURS']) {
       this.gl.initTexture(this.word(w));
       await breathe();
     }
-    for (const t of [at.cut + 0.6, at.apartHold + 0.2, at.mesh, at.tpu, at.soleHold, at.colors - 0.2, at.colorsHold + 0.3, at.print + 0.4, at.end]) {
+    for (const t of [at.cut + 0.6, at.apartHold + 0.2, at.mesh, at.tpu, at.soleHold, at.line - 0.2, at.print + 0.4, at.end]) {
       this.input.t = t;
       this.last = '';
       this.frame(0);

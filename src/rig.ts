@@ -4,7 +4,7 @@ import '@fontsource-variable/schibsted-grotesk/index.css';
 import { WebGLRenderer } from 'three';
 import type { ColorwayId, ModelId } from './models';
 import { Stage } from './stage/Stage';
-import type { Pose } from './stage/story';
+import { LINEUP, Pose } from './stage/story';
 
 const gl = new WebGLRenderer({ antialias: false, alpha: true, preserveDrawingBuffer: true });
 document.body.append(gl.domElement);
@@ -25,7 +25,9 @@ Object.assign(window, {
     stage.input.pack = t.startsWith('p') ? +t.slice(1) : null;
     stage.input.t = t.startsWith('p') ? 0 : +t;
     stage.input.peel = peel;
-    await stage.wear(model, way, true);
+    await Promise.all([...LINEUP, model].map((m) => stage.fetchModel(m)));
+    stage.input.parcel = { model, way };
+    await stage.wear(model, { ...stage.outfit, [model]: way }, true);
     stage.redraw();
     stage.frame(1);
   },

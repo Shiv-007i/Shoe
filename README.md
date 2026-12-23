@@ -1,8 +1,8 @@
 # OFFSTEP
 
-A site for four sneakers that don't exist.
+A site for eight sneakers that don't exist.
 
-**One orange slash cuts through every scene. On one side the shoe is a pencil drawing. On the other, it's real.** Scroll moves the slash. Scroll back and the shoe returns to pencil. Keep going and it turns into a screen print, which is the door to a completely flat, two-dimensional shop.
+**One orange slash cuts through every scene. On one side the shoe is a pencil drawing. On the other, it's real.** Scroll moves the slash. Scroll back and the shoe returns to pencil. Keep going and it turns into a screen print, which is the door to the shop: a second page, completely flat. Along the way each shoe gets its own 3D chapter and its own move.
 
 ![The slash crossing the shoe](public/stills/cut.webp)
 
@@ -28,12 +28,14 @@ No Blender, no downloaded models, no photos. Everything is code.
 
 | Where | What |
 |---|---|
-| `src/models.ts` | The range: four shoes, three colorways each, with prices and every colour |
-| `tools/shoe/` | The shoe factory. `kit.ts` holds the shared pieces, `models.ts` the four designs. A foot-shaped form is described by curves, panels are cut out of its surface, stitches follow the panel edges, and the sole is sculpted from distance fields. `npm run shoe` writes `public/shoes/`, with a lighter version of each for phones (`npm run shoe -- skid` for just one). |
+| `src/models.ts` | The range: eight shoes, three colorways each, with prices and every colour |
+| `tools/shoe/` | The shoe factory. `kit.ts` holds the shared pieces, `models.ts` the eight designs. A foot-shaped form is described by curves, panels are cut out of its surface, stitches follow the panel edges, and the sole is sculpted from distance fields. `npm run shoe` writes `public/shoes/`, with a lighter version of each for phones (`npm run shoe -- skid` for just one). |
 | `src/shoe/materials.ts` | Mesh, suede, foam, rubber and TPU, with textures drawn by formula |
 | `src/stage/ink.ts` | The pencil. Strokes stick to the shoe's surface and keep a steady width as the camera moves. |
 | `src/stage/composite.ts` | The Cut. Decides for every pixel whether you see the drawing, the shoe or the print. Also draws the moving wallpaper. |
-| `src/stage/story.ts` | The whole story in one table: scene times, camera, slashes, and the packing scene |
+| `src/stage/story.ts` | The whole story in one table: scene times, camera, slashes, every shoe's signature move, and the packing scene |
+| `src/Lineup.tsx`, `src/shop/Reel.tsx` | One chapter per shoe, and the strip for trying them all on |
+| `src/route.ts` | The two pages (`#/` and `#/shop`), so Back, Forward and shared links work |
 | `src/Intro.tsx` | The opening, which is also the loader. It marches in time until the shoe is ready. Long on the first visit, short after that. |
 | `src/Bubble.ts` | The drop of ink that opens the shop and drains back into its button |
 | `src/shop/Shop.tsx`, `Art.tsx` | The flat shop: one living poster per shoe |

@@ -21,12 +21,12 @@ const seen = () => {
  * The opening, and the loader. Somebody marches in time while the shoe loads,
  * then the last step lands late and knocks the brand crooked.
  */
-export function Intro({ ready, onDone }: { ready: boolean; onDone: () => void }) {
+export function Intro({ ready, onDone, onGone }: { ready: boolean; onDone: () => void; onGone: () => void }) {
   const [beat, setBeat] = useState(() => (seen() ? -1 : 0));
   const [phase, setPhase] = useState<'march' | 'off' | 'open' | 'gone'>('march');
   const skip = useRef(false);
-  const live = useRef({ ready, onDone });
-  live.current = { ready, onDone };
+  const live = useRef({ ready, onDone, onGone });
+  live.current = { ready, onDone, onGone };
 
   useEffect(() => {
     if (phase !== 'march') return;
@@ -52,7 +52,10 @@ export function Intro({ ready, onDone }: { ready: boolean; onDone: () => void })
             // It just plays in full next time.
           }
           setPhase('open');
-        } else setPhase('gone');
+        } else {
+          setPhase('gone');
+          live.current.onGone();
+        }
       },
       phase === 'off' ? (skip.current ? 500 : 1350) : 850,
     );
