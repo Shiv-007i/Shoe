@@ -83,7 +83,7 @@ export function Intro({ ready, onDone }: { ready: boolean; onDone: () => void })
         // Two halves of one poster, cut along the brand's slash.
         <>
           {['top', 'bottom'].map((half) => (
-            <div className={`half ${half}`} key={half} aria-hidden="true">
+            <div className={`slab ${half}`} key={half} aria-hidden="true">
               <div className="crash">
                 <b>OFF</b>
                 <b>STEP</b>

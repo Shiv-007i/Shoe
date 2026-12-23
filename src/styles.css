@@ -171,9 +171,9 @@ nav button:hover { background: var(--hot); color: var(--ink); }
 .foot { position: absolute; top: 44%; width: min(74vh, 92vw); aspect-ratio: 2; background: currentColor; mask: url(/stills/footprint.webp) center / contain no-repeat; transform: translate(-50%, -50%) rotate(calc(90deg + var(--flip) * 9deg)) scaleY(var(--flip)); animation: stamp 0.2s cubic-bezier(0.3, 0, 0.1, 1) both; }
 @keyframes stamp { from { transform: translate(-50%, -50%) rotate(calc(90deg + var(--flip) * 9deg)) scaleY(var(--flip)) scale(1.7); opacity: 0; } }
 .count { position: absolute; right: var(--pad); top: 18px; font: 34px/1 var(--hand); }
-.half { position: absolute; inset: 0; background: var(--ink); color: #fbf4e6; overflow: hidden; }
-.half.top { clip-path: polygon(0 0, 72.3% 0, 28.3% 100%, 0 100%); }
-.half.bottom { clip-path: polygon(71.8% 0, 100% 0, 100% 100%, 27.8% 100%); }
+.slab { position: absolute; inset: 0; background: var(--ink); color: #fbf4e6; overflow: hidden; }
+.slab.top { clip-path: polygon(0 0, 72.3% 0, 28.3% 100%, 0 100%); }
+.slab.bottom { clip-path: polygon(71.8% 0, 100% 0, 100% 100%, 27.8% 100%); }
 .crash { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: var(--display); font-stretch: 150%; font-size: 13.4vw; letter-spacing: -0.05em; }
 .crash b { font: inherit; animation: shove 0.4s cubic-bezier(0.1, 0.9, 0.2, 1) both; --from: -70vw; }
 /* STEP arrives late, too low, and jolts OFF out of line. */
@@ -181,8 +181,8 @@ nav button:hover { background: var(--hot); color: var(--ink); }
 .crash b:first-child { animation: shove 0.4s cubic-bezier(0.1, 0.9, 0.2, 1) both, jolt 0.5s 0.92s cubic-bezier(0.1, 0.9, 0.2, 1) forwards; }
 @keyframes jolt { 25% { transform: translate(-3vw, -1.4vw) rotate(-9deg); } 100% { transform: translate(-1vw, -0.6vw) rotate(-5deg); } }
 .intro.open { visibility: visible; }
-.open .half.top { animation: tear 0.8s cubic-bezier(0.7, 0, 0.2, 1) forwards; --to: -76vw; }
-.open .half.bottom { animation: tear 0.8s cubic-bezier(0.7, 0, 0.2, 1) forwards; --to: 76vw; }
+.open .slab.top { animation: tear 0.8s cubic-bezier(0.7, 0, 0.2, 1) forwards; --to: -76vw; }
+.open .slab.bottom { animation: tear 0.8s cubic-bezier(0.7, 0, 0.2, 1) forwards; --to: 76vw; }
 @keyframes tear { to { transform: translateX(var(--to)); } }
 
 /* ------------------------------------------------ tape between scenes */
@@ -208,7 +208,9 @@ nav [aria-current='true'] { box-shadow: inset 0 -4px 0 var(--hot); }
 .models { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .models label { position: relative; cursor: pointer; }
 .models input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.models span { display: block; padding: 9px 2px; font: var(--display); font-stretch: 120%; font-size: 17px; letter-spacing: -0.02em; opacity: 0.6; transition: opacity 0.2s, translate 0.35s var(--land); }
+.models span { display: block; padding: 9px 2px; font: var(--display); font-stretch: 120%; font-size: 17px; letter-spacing: -0.02em; opacity: 0.74; transition: opacity 0.2s, translate 0.35s var(--land); }
+.product .models { flex-wrap: nowrap; justify-content: space-between; gap: 0; }
+.product .models span { font-size: clamp(12px, 1.02vw, 15px); font-stretch: 110%; }
 .models input:hover + span { opacity: 1; }
 .models input:checked + span { opacity: 1; translate: 0 -3px; box-shadow: 0 5px 0 -1px var(--hot); }
 .models input:focus-visible + span { outline: 3px solid; outline-offset: 3px; }
@@ -261,6 +263,7 @@ nav [aria-current='true'] { box-shadow: inset 0 -4px 0 var(--hot); }
 .ticket h3:focus { outline: 0; box-shadow: none; }
 .ticket .price { position: absolute; right: 22px; top: 17px; font-size: 23px; }
 .row { display: flex; align-items: center; gap: 16px; }
+.ticket .chip { width: 48px; }
 .row p { font-size: 14px; line-height: 1.25; }
 .ticket > .text-button { justify-self: start; }
 
@@ -420,7 +423,11 @@ dialog h2 { font: var(--display); font-stretch: 130%; font-size: clamp(32px, 4vw
   .poster { min-height: 620px; }
   .models { gap: 2px 12px; justify-content: center; }
   .models span { font-size: 14px; padding: 6px 1px; }
-  .product .models { justify-content: space-between; }
+  .product .models { justify-content: space-between; gap: 0; }
+  .product .models span { font-size: 12.5px; }
+  .product .price { top: 46px; }
+  .stamp { top: 8px; right: 6px; font-size: 16px; border-width: 3px; }
+  .pack-words .text-button { position: absolute; right: 0; bottom: calc(100% + 8px); }
   .product .small { display: none; }
   .packed .soon { top: auto; bottom: 0; right: 0; left: 0; width: auto; transform: none; padding: 18px 20px 14px; gap: 10px; max-height: 66dvh; }
   .packed .sheet { padding: 0; }
@@ -456,7 +463,6 @@ dialog h2 { font: var(--display); font-stretch: 130%; font-size: clamp(32px, 4vw
   .peel { left: var(--pad); right: var(--pad); width: auto; bottom: 348px; }
   .peel .hand, .peel .ends { display: none; }
   .fields { grid-template-columns: 1fr 1fr; }
-  .stamp { font-size: 24px; }
   .lines li { grid-template-columns: 76px minmax(0, 1fr) auto; gap: 12px; }
   .lines .thumb { width: 76px; height: 57px; }
   .lines .qty { grid-column: 1 / -1; }
@@ -483,7 +489,8 @@ dialog h2 { font: var(--display); font-stretch: 130%; font-size: clamp(32px, 4vw
   .ticket { bottom: 8px; padding: 8px 14px 2px; gap: 3px; box-shadow: 6px 6px 0 var(--ink); }
   .ticket h3 { font-size: 22px; }
   .ticket .price { top: 8px; font-size: 17px; }
-  .line-2d, .ticket > .text-button { display: none; }
+  .line-2d, .ticket > .text-button, .row p { display: none; }
+  .ticket .chip { height: 34px; }
   .models { gap: 0 10px; }
   .models span { font-size: 12px; padding: 3px 0; }
   .product { top: 62px; transform: none; gap: 4px; }
@@ -504,6 +511,7 @@ dialog h2 { font: var(--display); font-stretch: 130%; font-size: clamp(32px, 4vw
 .flat .pin > * { position: static; transform: none; width: auto; }
 .flat .pin > .sr { position: absolute; }
 .flat .still { width: calc(100% + 2 * var(--pad)); max-width: none; aspect-ratio: 16 / 9; margin: -90px calc(-1 * var(--pad)) 0; object-fit: cover; }
+.flat .poster { position: relative; }
 .flat .w-shop { background: #ffcf1f; }
 .flat .solo { width: min(760px, 100%); justify-self: center; }
 .flat .shop-rays, .flat .shop-top h2 i, .flat .shelf li { transform: none; opacity: 1; }

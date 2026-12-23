@@ -69,7 +69,7 @@ export function App() {
     const f = () => {
       const shop = document.getElementById('shop')!.getBoundingClientRect().top < innerHeight * 0.5;
       setInShop(shop);
-      if (!shop && !busy.current) left.current = film.t;
+      if (!shop && !busy.current) left.current = Math.min(at.end, scrollY / film.screen());
     };
     f();
     addEventListener('scroll', f, { passive: true });
@@ -81,10 +81,15 @@ export function App() {
     else film.lenis?.start();
   }, [panel]);
 
+  /** One transition at a time. A click made during one is remembered and follows it. */
+  const queued = useRef<(() => Promise<unknown>) | null>(null);
   const only = async (job: () => Promise<unknown>) => {
-    if (busy.current) return;
+    if (busy.current) return void (queued.current = job);
     busy.current = true;
     await job().finally(() => (busy.current = false));
+    const next = queued.current;
+    queued.current = null;
+    if (next) await only(next);
   };
   const focus = (el: HTMLElement) => el.querySelector<HTMLElement>('h1, h2, h3')?.focus({ preventScroll: true });
 
@@ -100,6 +105,8 @@ export function App() {
           focus(shop);
         };
         if (flat) return land();
+        // Already there: just walk back to the entrance.
+        if (shop.getBoundingClientRect().top <= 0) return film.lenis?.scrollTo(shop.getBoundingClientRect().top + scrollY, { duration: 0.9 });
         top.classList.remove('built');
         await burst(shopButton.current!, () => {
           land();

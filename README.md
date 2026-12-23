@@ -1,12 +1,12 @@
-# OFFSTEP: SHIFT-01
+# OFFSTEP
 
-A scroll-driven site for a sneaker that doesn't exist.
+A site for four sneakers that don't exist.
 
-**One orange slash cuts through every scene. On one side the shoe is a pencil drawing. On the other, it's real.** Scroll moves the slash. Scroll back and the shoe returns to pencil. On the buying page you drag the slash yourself.
+**One orange slash cuts through every scene. On one side the shoe is a pencil drawing. On the other, it's real.** Scroll moves the slash. Scroll back and the shoe returns to pencil. Keep going and it turns into a screen print, which is the door to a completely flat, two-dimensional shop.
 
 ![The slash crossing the shoe](public/stills/cut.webp)
 
-OFFSTEP is a fictional brand and this is a demo. The bag and the checkout checklist work, but payment stops at "coming soon". It never asks for a card, and delivery details are never saved or sent.
+OFFSTEP is a fictional brand and this is a demo. The bag and the checkout checklist work, and your order gets packed into its box, but payment stops at "coming soon". It never asks for a card, and delivery details are never saved or sent.
 
 ## Run it
 
@@ -28,14 +28,20 @@ No Blender, no downloaded models, no photos. Everything is code.
 
 | Where | What |
 |---|---|
-| `tools/shoe/` | Builds the shoe. A foot-shaped form is described by curves, panels are cut out of its surface, stitches follow the panel edges, and the sole is sculpted from distance fields. `npm run shoe` writes `public/shoe.bin`, plus a lighter one for phones. |
+| `src/models.ts` | The range: four shoes, three colorways each, with prices and every colour |
+| `tools/shoe/` | The shoe factory. `kit.ts` holds the shared pieces, `models.ts` the four designs. A foot-shaped form is described by curves, panels are cut out of its surface, stitches follow the panel edges, and the sole is sculpted from distance fields. `npm run shoe` writes `public/shoes/`, with a lighter version of each for phones (`npm run shoe -- skid` for just one). |
 | `src/shoe/materials.ts` | Mesh, suede, foam, rubber and TPU, with textures drawn by formula |
 | `src/stage/ink.ts` | The pencil. Strokes stick to the shoe's surface and keep a steady width as the camera moves. |
-| `src/stage/composite.ts` | The Cut. Decides for every pixel whether you see the drawing or the shoe. |
-| `src/stage/story.ts` | The whole story in one table: scene times, camera, and slashes |
+| `src/stage/composite.ts` | The Cut. Decides for every pixel whether you see the drawing, the shoe or the print. Also draws the moving wallpaper. |
+| `src/stage/story.ts` | The whole story in one table: scene times, camera, slashes, and the packing scene |
+| `src/Intro.tsx` | The opening, which is also the loader. It marches in time until the shoe is ready. Long on the first visit, short after that. |
+| `src/Bubble.ts` | The drop of ink that opens the shop and drains back into its button |
+| `src/shop/Shop.tsx`, `Art.tsx` | The flat shop: one living poster per shoe |
 | `src/stage/kick.ts` | The one place with physics. It loads only if you kick the box. |
 | `src/shop/` | Product panel, bag, size guide, checkout checklist |
-| `tools/stills.mjs` | Prints the pictures for the bag and the no-motion version (`npm run stills`, with the dev server on port 5188: `npx vite --port 5188`) |
+| `tools/stills.mjs` | Prints the flat art: two poses of every shoe, three hand-drawn wobbles of each (`npm run stills`, with the dev server on port 5188: `npx vite --port 5188`) |
+
+Add `?steady` to the address to skip the opening and hold idle movement still. The tests use it.
 
 People who turn off motion, or whose browser can't run 3D, get a complete printed version of the page.
 
@@ -52,4 +58,7 @@ No code was copied from these. They were studied, and the ideas rebuilt.
 - [Anime.js](https://animejs.com): an exploded object turning back into a labelled drawing
 - [R3F Sketch Material](https://github.com/abhishekmill/R3FSketchMaterial) by Abhishek Verma: hatching that stays attached to the object
 - [Sketchy pencil effect](https://tympanus.net/codrops/2022/11/29/sketchy-pencil-effect-with-three-js-post-processing/) by Maya Nedeljković Batić, and [Moebius-style shading](https://blog.maximeheckel.com/posts/moebius-style-post-processing/) by Maxime Heckel: outlines from surface direction and depth
+- [Graza](https://www.graza.co): one flat colour per product, and nothing else to separate them
+- [MSCHF](https://store.mschf.com): products as cut-out objects, with no boxes around them
+- [1820 Productions](https://tympanus.net/codrops/2026/02/13/1820-productions-minimal-design-maximal-motion/): a long opening once, a short one afterwards
 - [Real-Time Hatching](https://gfx.cs.princeton.edu/proj/hatching/hatching.pdf) by Praun et al.: strokes that keep their density as you move closer

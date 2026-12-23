@@ -9,7 +9,15 @@ import { Ways } from './Ways';
 import { rupees } from './money';
 
 /** One poster: a place, a name as wide as the wall, a shoe stuck on top, and a ticket to buy it with. */
-function Poster({ m, i, live, flat, see }: { m: Model; i: number; live: boolean; flat: boolean; see: (m: Model, way: ColorwayId) => void }) {
+interface PosterProps {
+  m: Model;
+  i: number;
+  live: boolean;
+  flat: boolean;
+  see: (m: Model, way: ColorwayId) => void;
+  onFocus: (e: React.FocusEvent) => void;
+}
+function Poster({ m, i, live, flat, see, onFocus }: PosterProps) {
   const [way, setWay] = useState<ColorwayId>('01');
   const [ground, setGround] = useState<ColorwayId>('01');
   const [ink, setInk] = useState<{ x: number; y: number } | null>(null);
@@ -29,7 +37,7 @@ function Poster({ m, i, live, flat, see }: { m: Model; i: number; live: boolean;
     setInk(null);
   };
   return (
-    <section ref={root} id={`shop-${m.id}`} className={`poster p-${m.id} ${live ? 'live' : ''}`} style={{ background: g.world, color: g.type, zIndex: i + 1 }}>
+    <section ref={root} onFocus={onFocus} id={`shop-${m.id}`} className={`poster p-${m.id} ${live ? 'live' : ''}`} style={{ background: g.world, color: g.type, zIndex: i + 1 }}>
       {ink && <span key={way} className="ink-drop" style={{ left: ink.x, top: ink.y, background: w.world }} onAnimationEnd={settle} />}
       <Art model={m.id} inks={w.inks} />
       <p className="giant" aria-hidden="true">{m.code.split('-')[0]}</p>
@@ -80,6 +88,13 @@ export function Shop({ flat, see, back }: { flat: boolean; see: () => void; back
       removeEventListener('resize', f);
     };
   }, []);
+  /** Posters are pasted over each other, so a poster reached with the keyboard has to be brought to the front. */
+  const surface = (i: number) => (e: React.FocusEvent) => {
+    if (now === i || !(e.target as HTMLElement).matches(':focus-visible')) return;
+    const y = wall.current!.getBoundingClientRect().top + scrollY + i * wall.current!.firstElementChild!.clientHeight;
+    if (film.lenis) film.lenis.scrollTo(y, { immediate: true, force: true });
+    else scrollTo(0, y);
+  };
   const goto = (i: number) => {
     const y = wall.current!.getBoundingClientRect().top + scrollY + i * wall.current!.firstElementChild!.clientHeight;
     if (film.lenis) film.lenis.scrollTo(y, { duration: 1 });
@@ -116,7 +131,7 @@ export function Shop({ flat, see, back }: { flat: boolean; see: () => void; back
       </div>
       <div className="wall" ref={wall}>
         {MODELS.map((m, i) => (
-          <Poster key={m.id} m={m} i={i} flat={flat} live={now === i || now === i - 1} see={(x, way) => (set({ model: x.id, way }), see())} />
+          <Poster key={m.id} m={m} i={i} flat={flat} onFocus={surface(i)} live={now === i || now === i - 1} see={(x, way) => (set({ model: x.id, way }), see())} />
         ))}
       </div>
       <footer className="end-2d">
