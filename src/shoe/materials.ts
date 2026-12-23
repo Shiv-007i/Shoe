@@ -4,7 +4,7 @@ export type ColorwayId = '01' | '02' | '03';
 type Palette = Record<string, string>;
 
 const black: Palette = {
-  knit: '#1b1c1f', suede: '#292a2e', synthetic: '#6a6d72', accent: '#ff4f12', tpu: '#b4f000', foam: '#c9c5bc', foamTone: '#5f6165',
+  knit: '#1b1c1f', suede: '#292a2e', synthetic: '#6a6d72', accent: '#ff3d0a', tpu: '#b4f000', foam: '#c9c5bc', foamTone: '#5f6165',
   rubber: '#242427', rubberTone: '#b4f000', lace: '#111113', lining: '#17181a', tongue: '#202125', webbing: '#151517', thread: '#8d8f94',
   eyelet: '#8f9298', insole: '#ff4f12',
 };
@@ -75,6 +75,8 @@ const knitHeight = (u: number, v: number) => {
 const napHeight = (u: number, v: number) => 0.45 + 0.3 * noise(u, v, 90) + 0.2 * noise(u, v, 44) + 0.12 * noise(u, v, 9);
 const grainHeight = (u: number, v: number) => 0.6 + 0.24 * Math.abs(noise(u, v, 34) - 0.5) + 0.12 * noise(u, v, 70);
 const foamHeight = (u: number, v: number) => 0.8 - 0.34 * Math.pow(noise(u, v, 80), 4) + 0.06 * noise(u, v, 40);
+/** Ridges that wander like water over the moulded blade. */
+const flowHeight = (u: number, v: number) => 0.5 + 0.5 * Math.sin((v * 5 + 0.35 * Math.sin(u * Math.PI * 2) + 0.12 * Math.sin(u * Math.PI * 6)) * Math.PI * 2);
 const clothHeight = (u: number, v: number) => 0.6 + 0.3 * Math.sin(u * Math.PI * 2 * 28) * Math.sin(v * Math.PI * 2 * 28);
 
 export interface CutUniforms {
@@ -98,6 +100,7 @@ export function makeMaterials(lite = false): ShoeMaterials {
     grain: weave(size, grainHeight, 1.6),
     foam: weave(size, foamHeight, 1.4),
     cloth: weave(size, clothHeight, 1.2),
+    flow: weave(size, flowHeight, 9),
   };
   const cut: CutUniforms = { uSweep: { value: new Vector4(1, 0, 0, 0) }, uRes: { value: new Vector2(1, 1) } };
   type Look = { map?: keyof typeof maps; tile?: number; bump?: number; cavity?: number; rough: number; sheen?: number; coat?: number; glow?: number; tone?: string };
@@ -106,7 +109,7 @@ export function makeMaterials(lite = false): ShoeMaterials {
     suede: { map: 'nap', tile: 3.2, bump: 0.55, cavity: 0.35, rough: 0.96, sheen: 1 },
     accent: { map: 'nap', tile: 3.2, bump: 0.5, cavity: 0.4, rough: 0.92, sheen: 0.7 },
     synthetic: { map: 'grain', tile: 2.4, bump: 0.35, cavity: 0.2, rough: 0.42, coat: 0.15 },
-    tpu: { map: 'grain', tile: 1.2, bump: 0.05, rough: 0.12, coat: 1, glow: 0.1 },
+    tpu: { map: 'flow', tile: 2.2, bump: 0.55, cavity: 0.42, rough: 0.14, coat: 1, glow: 0.08 },
     foam: { map: 'foam', tile: 2.6, bump: 0.5, cavity: 0.25, rough: 0.74, tone: 'foamTone' },
     rubber: { map: 'grain', tile: 3, bump: 0.3, cavity: 0.2, rough: 0.55, tone: 'rubberTone' },
     lace: { map: 'cloth', tile: 4, bump: 0.9, cavity: 0.6, rough: 0.85, sheen: 0.5 },

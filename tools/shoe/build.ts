@@ -27,7 +27,7 @@ const shell: Region = (t, g, G) => smin(collar(t) - g, t > 0.3 ? offThroat(t, g,
 
 const panel = (pts: P2[], round = 0.02): Region => {
   const f = poly(pts);
-  return (t, g, G) => smin(f(t * 3, g), shell(t, g, G) - 0.012, round);
+  return (t, g, G, side) => smin(f(t * 3, g), shell(t, g, G, side) - 0.012, round);
 };
 
 const mudguard = panel([[1.5, -0.2], [1.74, 0.1], [2.1, 0.19], [2.32, 0.34], [2.58, 0.4], [2.72, 0.56], [3.2, 0.62], [3.2, -0.2]]);
@@ -261,6 +261,7 @@ const outsole = (x: number, y: number, z: number) => {
   const c = cell(x, z);
   let lug = smax(edge + 0.012, lo + 0.05 * arch(x, z) * 2 - y, 0.014);
   lug = smax(lug, 0.024 - c.gap * 0.9, 0.012);
+  lug = smax(lug, arch(x, z) * 0.2 - 0.012, 0.02);
   lug = Math.max(lug, y - (lo + 0.085));
   return Math.min(skin, lug);
 };

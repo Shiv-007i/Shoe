@@ -1,28 +1,28 @@
-// Photographs the shoe into one contact sheet: node tools/shots.mjs out.jpg "side,,1" "hero,01" "heel,03,1.6"
+// Photographs moments of the story into one contact sheet.
+// node tools/shots.mjs out.jpg 1440x810 0 1.1 "12.4,03" "14.2,02,.5"      (time in screens, colorway, slash)
 import { chromium } from '@playwright/test';
 
-const [out, ...shots] = process.argv.slice(2);
+const [out, size, ...shots] = process.argv.slice(2);
+const [width, height] = size.split('x').map(Number);
 const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
-page.on('console', (m) => ['error', 'warning'].includes(m.type()) && console.log(m.type(), m.text().slice(0, 600)));
+const page = await browser.newPage({ viewport: { width, height } });
+page.on('console', (m) => ['error', 'warning'].includes(m.type()) && console.log(m.type(), m.text().slice(0, 1500)));
 page.on('pageerror', (e) => console.log('pageerror', e.message));
 await page.goto(process.env.RIG ?? 'http://localhost:5188/rig.html');
 await page.evaluate(() => window.ready);
 const urls = [];
 for (const s of shots) {
-  const [view, way = '', zoom = '1', tx = '0'] = s.split(',');
+  const [t, way = '01', peel = '0'] = s.split(',');
   urls.push(
-    await page.evaluate(
-      ([v, w, z, x]) => {
-        window.shot(v, w === 'flat' ? '01' : w || '01', w === 'flat', +z, +x);
-        return document.querySelector('canvas').toDataURL('image/jpeg', 0.9);
-      },
-      [view, way, zoom, tx],
-    ),
+    await page.evaluate(([a, b, c]) => {
+      window.shot(a, b, +c);
+      return document.querySelector('canvas').toDataURL('image/jpeg', 0.92);
+    }, [t, way, peel]),
   );
 }
-const cols = Math.min(shots.length, 2);
-await page.setViewportSize({ width: 900 * cols, height: 600 * Math.ceil(shots.length / cols) });
-await page.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(${cols},900px)">${urls.map((u) => `<img src="${u}" width=900>`).join('')}`);
-await page.screenshot({ path: out, type: 'jpeg', quality: 85 });
+const cols = Math.min(shots.length, width < height ? 5 : 2);
+const w = Math.round(1900 / cols);
+await page.setViewportSize({ width: w * cols, height: Math.round((w * height) / width) * Math.ceil(shots.length / cols) });
+await page.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(${cols},${w}px)">${urls.map((u) => `<img src="${u}" width=${w} style="display:block">`).join('')}`);
+await page.screenshot({ path: out, type: 'jpeg', quality: 88 });
 await browser.close();
