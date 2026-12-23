@@ -77,7 +77,7 @@ function Projector({ onReady, onFail }: { onReady: () => void; onFail: () => voi
 export default function Film(props: { onReady: () => void; onFail: () => void }) {
   return (
     <div className="film" aria-hidden="true">
-      <Canvas dpr={[1, phone() ? 1.5 : 1.75]} flat linear gl={{ antialias: false, alpha: false, powerPreference: 'high-performance' }}>
+      <Canvas shadows="percentage" dpr={[1, phone() ? 1.5 : 1.75]} flat linear gl={{ antialias: false, alpha: false, powerPreference: 'high-performance' }}>
         <Projector {...props} />
       </Canvas>
     </div>

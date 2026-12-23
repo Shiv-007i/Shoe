@@ -84,13 +84,13 @@ const rest: Pose = {
 };
 
 const wide: Key[] = [
-  { t: at.draw, az: -0.34, el: 0.16, dist: 6.5, sx: 0.03, sy: -0.09, pitch: 0.0, word: 1, wx: 0, wy: 0.2, ww: 1.78 },
+  { t: at.draw, az: -0.34, el: 0.16, dist: 6.9, sx: 0.15, sy: -0.08, pitch: 0.0, word: 1, wx: 0, wy: 0.2, ww: 1.78 },
   { t: at.cut, az: -0.34, guides: 1 },
   { t: at.real - 0.35, word: 1 },
-  { t: at.real, az: -0.7, el: 0.24, dist: 6.5, sx: 0.2, sy: -0.02, y: 0.12, pitch: -0.13, word: 0, wy: 0.2, ww: 1.78, guides: 0 },
-  { t: at.apart, az: -0.62, y: 0.12, pitch: -0.13, apart: 0, word: 0, sx: 0.2 },
-  { t: at.apartHold, az: -0.32, el: 0.24, dist: 11.6, ty: 1.16, sx: 0, sy: -0.01, y: 0, pitch: 0, apart: 1, shadow: 0.7 },
-  { t: at.close, az: -0.12, el: 0.18, dist: 11.6, ty: 1.16, sx: 0, sy: -0.01, apart: 1, shadow: 0.7 },
+  { t: at.real, az: -0.7, el: 0.24, dist: 6.5, sx: 0.27, sy: -0.02, y: 0.12, pitch: -0.13, word: 0, wy: 0.2, ww: 1.78, guides: 0 },
+  { t: at.apart, az: -0.62, y: 0.12, pitch: -0.13, apart: 0, word: 0, sx: 0.27 },
+  { t: at.apartHold, az: -0.32, el: 0.24, dist: 11.6, ty: 1.16, sx: 0.04, sy: -0.035, y: 0, pitch: 0, apart: 1, shadow: 0.7 },
+  { t: at.close, az: -0.12, el: 0.18, dist: 11.6, ty: 1.16, sx: 0.04, sy: -0.035, apart: 1, shadow: 0.7 },
   { t: at.close + 0.6, az: -0.2, el: 0.25, dist: 7, apart: 0, ty: 0.75, shadow: 1, sy: 0, sx: 0 },
   // Up close: mesh, suede, foam, TPU.
   { t: at.mesh, az: -0.34, el: 0.52, dist: 2.5, tx: -0.42, ty: 0.78, tz: 0.42, sx: 0.2 },
@@ -105,12 +105,12 @@ const wide: Key[] = [
   { t: at.sole, y: 0, roll: 0, pitch: 0, shadow: 1, print: 0 },
   { t: at.soleHold, az: 0, el: 0.12, dist: 7.6, tx: 0, ty: 0.75, tz: 0, sx: 0.16, sy: 0, y: 0.35, roll: -1.42, pitch: 0.34, shadow: 0, print: 0 },
   { t: at.stamp - 0.25, az: 0.06, el: 0.14, dist: 7.6, tx: 0, ty: 0.75, tz: 0, sx: 0.16, y: 0.35, roll: -1.5, pitch: 0.4, shadow: 0, print: 0 },
-  { t: at.stamp + 0.3, az: -0.1, el: 0.62, dist: 8.4, tx: 0, ty: 0.3, sx: 0.12, sy: 0, y: 0, roll: 0, pitch: 0, shadow: 1, print: 1 },
-  { t: at.colors - 0.15, az: -0.2, el: 0.66, dist: 9, ty: 0.55, sx: 0.12, sy: 0, y: 1.1, roll: 0, pitch: -0.12, shadow: 0.3, print: 1 },
+  { t: at.stamp + 0.3, az: -0.1, el: 0.62, dist: 8.8, tx: 0, ty: 0.3, sx: 0.14, sy: 0, y: 0, roll: 0, pitch: 0, shadow: 1, print: 1 },
+  { t: at.colors - 0.15, az: -0.2, el: 0.66, dist: 9.6, ty: 0.55, sx: 0.14, sy: -0.05, y: 1.0, roll: 0, pitch: -0.12, shadow: 0.3, print: 1 },
   { t: at.colorsHold, az: -0.5, el: 0.16, dist: 7.2, ty: 0.72, sx: 0, sy: -0.05, y: 0, pitch: 0, shadow: 1, print: 0, word: 1, wx: 0, wy: 0.21, ww: 1.62 },
   { t: at.buy, az: -0.5, word: 1, sx: 0, wy: 0.21, ww: 1.62 },
-  { t: at.buyHold, az: -0.4, el: 0.2, dist: 8.6, ty: 0.72, sx: -0.3, sy: 0.02, word: 0, wy: 0.21, ww: 1.62 },
-  { t: at.box, az: -0.4, el: 0.2, dist: 8.6, ty: 0.72, sx: -0.3, sy: 0.02, box: 0, y: 0, turn: 0, word: 0 },
+  { t: at.buyHold, az: -0.4, el: 0.2, dist: 7.9, ty: 0.72, sx: -0.27, sy: 0.02, word: 0, wy: 0.21, ww: 1.62 },
+  { t: at.box, az: -0.4, el: 0.2, dist: 7.9, ty: 0.72, sx: -0.27, sy: 0.02, box: 0, y: 0, turn: 0, word: 0 },
   { t: at.boxHold, az: -0.62, el: 0.4, dist: 13.4, ty: 1.15, sx: 0, sy: 0.02, box: 1, y: 1.75, shadow: 0, lid: 0 },
   { t: at.boxHold + 0.5, az: -0.55, el: 0.36, dist: 12.6, ty: 1.1, sx: 0, sy: 0.03, box: 1, y: 0.14, shadow: 0, lid: 0 },
   { t: at.shut, az: -0.5, el: 0.3, dist: 11, ty: 0.7, sx: 0.12, sy: 0.12, box: 1, y: 0.14, shadow: 0, lid: 1 },
@@ -120,14 +120,14 @@ const wide: Key[] = [
 const tallFix = (k: Key): Key => {
   const n = { ...k };
   const close = (k.dist ?? 9) < 4;
-  if (k.dist) n.dist = k.dist * (close ? 1.5 : 1.95);
+  if (k.dist) n.dist = k.dist * (close ? 1.5 : 2.5);
   if (k.sx !== undefined) n.sx = 0;
   if (k.sy !== undefined || k.sx !== undefined) n.sy = close ? 0.17 : 0.13;
   if (k.ww) n.ww = 0.44;
   if (k.wy) n.wy = 0.29;
   return n;
 };
-const tall: Key[] = wide.map(tallFix).map((k) => (k.t === at.shut ? { ...k, sy: 0.2 } : k.t === at.apartHold || k.t === at.close ? { ...k, sy: 0.08, dist: 20 } : k));
+const tall: Key[] = wide.map(tallFix).map((k) => (k.t === at.shut ? { ...k, sy: 0.17, dist: 30 } : k.t === at.apartHold || k.t === at.close ? { ...k, sy: 0.09, dist: 21 } : k));
 
 const names = Object.keys(rest) as (keyof Pose)[];
 const tracks = (keys: Key[]) =>

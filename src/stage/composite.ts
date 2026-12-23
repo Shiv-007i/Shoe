@@ -129,6 +129,7 @@ export function makeComposite() {
         vec2 q = (vUv - .5) * vec2(uRes.x / uRes.y, 1.);
         float along = dot(q, vec2(-uLine.y, uLine.x));
         float rough = (fbm(vec2(along * 5., 1.7)) - .5) * .035 + (noise(vec2(along * 46., 4.)) - .5) * .009;
+        rough *= min(1., uLine.w * 14.);
         float d = dot(q, uLine.xy) - uLine.z;
         float far = step(0., d);
         float mode = mix(uModeA, uModeB, far);

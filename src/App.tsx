@@ -49,6 +49,12 @@ export function App() {
     document.documentElement.classList.toggle('flat', flat);
     if (flat) setReady(true);
   }, [flat]);
+  // The menu turns to paper while the world behind it is dark.
+  useEffect(() => {
+    const f = (t: number) => document.documentElement.classList.toggle('night', t > at.close + 0.95 && t < at.sole + 0.4);
+    film.listeners.add(f);
+    return () => void film.listeners.delete(f);
+  }, []);
   // The page behind an open panel stays put.
   useEffect(() => {
     if (panel) film.lenis?.stop();

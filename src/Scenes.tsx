@@ -68,13 +68,15 @@ function Notes({ flat }: { flat: boolean }) {
     const f = (t: number) => {
       const s = film.stage;
       if (!s || t < at.apart || t > at.close + 0.6) return;
-      const narrow = innerWidth < 760;
+      let floor = 72;
       s.anchors.forEach(([x, y], i) => {
         const li = items.current[i];
         const path = lines.current[i];
         if (!li || !path) return;
-        const lx = narrow ? innerWidth - li.offsetWidth - 14 : Math.min(innerWidth - li.offsetWidth - 40, innerWidth * 0.76 + (i % 2) * 26);
-        const ly = y - 10 + (i - 2) * (narrow ? 4 : 12);
+        const lx = Math.min(innerWidth - li.offsetWidth - 40, innerWidth * 0.76 + (i % 2) * 26);
+        // Notes never sit under the menu or on each other.
+        const ly = Math.max(floor, y - 10 + (i - 2) * 12);
+        floor = ly + li.offsetHeight + 6;
         li.style.transform = `translate(${lx}px, ${ly}px) rotate(${i % 2 ? 1.2 : -1.6}deg)`;
         const tx = lx - 8;
         const ty = ly + 14;
@@ -234,7 +236,7 @@ export function Scenes({ flat, jump }: { flat: boolean; jump: (id: string, t: nu
         </div>
       </Scene>
 
-      <Scene id="buy" from={at.buy} to={at.box} on={at.buyHold - 0.35} off={at.box + 0.1} flat={flat} still={`./stills/way-${way}.webp`} className="w-paper">
+      <Scene id="buy" from={at.buy} to={at.box} on={at.buyHold - 0.35} off={at.box + 0.1} flat={flat} still={`./stills/buy-${way}.webp`} className="w-paper">
         <div className="turn half" {...turn} aria-hidden="true" />
         {!flat && <Peel />}
         <Product />

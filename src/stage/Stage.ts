@@ -214,7 +214,7 @@ export class Stage {
       const t = new CanvasTexture(c);
       t.colorSpace = SRGBColorSpace;
       t.anisotropy = 8;
-      document.fonts.load('italic 900 200px "Anybody Variable"').then(() => {
+      Promise.all([document.fonts.load('italic 900 200px "Anybody Variable"'), document.fonts.load('700 40px "Schibsted Grotesk Variable"')]).then(() => {
         paint();
         t.needsUpdate = true;
         this.last = '';
@@ -363,8 +363,8 @@ export class Stage {
     if (this.peel > 0.002) {
       far = near;
       near = { mode: 0, world: '#ece4d6', type: '#141416' };
-      const span = portrait ? aspect * 0.5 : 0.62;
-      offset = p.sx * 0.94 - span + this.peel * span * 2 + p.sy * -0.34;
+      const span = portrait ? aspect * 0.5 : 0.62 * Math.min(1, aspect / (16 / 9));
+      offset = p.sx * 0.94 * (portrait ? 1 : Math.min(1.3, aspect / (16 / 9))) - span + this.peel * span * 2 + p.sy * -0.34;
       k = 0.5;
       width = 0.011;
     }
@@ -385,7 +385,9 @@ export class Stage {
 
     // Camera.
     const near2 = p.dist < 4 ? 1 : 0;
-    const fit = portrait ? Math.max(1, 0.462 / aspect) : aspect < 1.45 ? 1.45 / aspect : 1;
+    // Scenes are composed for 16:9. Other shapes keep the same proportions across the width.
+    const shape = portrait ? 1 : Math.min(1.3, aspect / (16 / 9));
+    const fit = portrait ? Math.max(1, 0.462 / aspect) : Math.max(1, 1 / shape);
     const dist = p.dist * (near2 ? 1 : fit);
     const az = p.az + this.lean[0] * 0.07;
     const el = p.el - this.lean[1] * 0.035;
@@ -393,7 +395,7 @@ export class Stage {
     cam.aspect = aspect;
     cam.position.set(p.tx + Math.sin(az) * Math.cos(el) * dist, p.ty + Math.sin(el) * dist, p.tz + Math.cos(az) * Math.cos(el) * dist);
     cam.lookAt(p.tx, p.ty, p.tz);
-    cam.setViewOffset(this.w, this.h, -p.sx * this.h * (aspect < 1.45 && !portrait ? 0.7 : 1), p.sy * this.h, this.w, this.h);
+    cam.setViewOffset(this.w, this.h, -p.sx * this.h * shape, p.sy * this.h, this.w, this.h);
     cam.updateMatrixWorld();
 
     // Shoe.
@@ -413,6 +415,8 @@ export class Stage {
     this.cast.opacity = 0.2 * Math.max(p.shadow, p.box);
     this.print.uOn.value = ease((t - at.stamp - 0.25) / 0.1) * p.print;
     this.box.visible = p.box > 0.001;
+    // Scrolling away tidies up: the story needs its box back.
+    if (t < at.shut) this.loose = null;
     if (this.loose) {
       this.box.quaternion.fromArray(this.loose.q);
       this.box.position.set(0, -this.loose.mid, 0).applyQuaternion(this.box.quaternion).add(new Vector3(...this.loose.p));
@@ -423,8 +427,10 @@ export class Stage {
     this.lid.rotation.x = -(1 - ease(p.lid)) * 1.95;
     this.shoe.visible = p.lid < 0.995;
 
+    this.shoe.updateMatrixWorld(true);
+
     // Type and construction lines.
-    const w = portrait || aspect >= 1.45 ? p.ww : p.ww * (aspect / 1.5);
+    const w = p.ww * Math.min(1, shape);
     u.tWord.value = this.word(wordAt(t, this.sweep ? this.sweep.to : this.worn));
     u.uWord.value.set(p.wx, p.wy, w, p.word * (t < at.apart ? 1 : ease((t - at.colors - 0.3) * 4)));
     u.uDraw.value = draw < 1 ? 1 - Math.pow(1 - draw, 1.6) : 1;
@@ -488,7 +494,8 @@ export class Stage {
   /** Draws every kind of frame once behind the loader, so nothing stutters on first sight. */
   warm() {
     const keep = this.input.t;
-    for (const t of [at.cut + 0.6, at.apartHold + 0.2, at.colorsHold + 0.3, at.boxHold + 0.2]) {
+    for (const w of ['OFFSTEP', 'IGNITE', 'VOLT', 'ULTRA']) this.gl.initTexture(this.word(w));
+    for (const t of [at.cut + 0.6, at.apartHold + 0.2, at.mesh, at.tpu, at.soleHold, at.colors - 0.2, at.colorsHold + 0.3, at.boxHold + 0.2, at.end]) {
       this.input.t = t;
       this.last = '';
       this.frame(0);

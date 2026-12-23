@@ -97,7 +97,7 @@ export function Checkout() {
                 {FIELDS.map((f) => {
                   const bad = tried && !f.ok(form[f.id] ?? '');
                   return (
-                    <label key={f.id} className={f.id}>
+                    <label key={f.id} className={`f-${f.id}`}>
                       {f.label}
                       <input
                         id={`c-${f.id}`}

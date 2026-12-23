@@ -1,5 +1,6 @@
 /** Development only: photographs any moment of the story. Open /rig.html, or use tools/shots.mjs. */
 import '@fontsource-variable/anybody/standard-italic.css';
+import '@fontsource-variable/schibsted-grotesk/index.css';
 import { WebGLRenderer } from 'three';
 import type { ColorwayId } from './shoe/materials';
 import { Stage } from './stage/Stage';

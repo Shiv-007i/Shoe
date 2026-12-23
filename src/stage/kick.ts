@@ -10,7 +10,7 @@ let kicks = 0;
 /** Physics cannot play backwards, so it stays out of the story and lives only here. Loads on the first kick. */
 export async function kickBox(stage: Stage) {
   if (!kick) kick = await start(stage);
-  kick(Math.min(1 + kicks++ * 0.18, 1.8));
+  kick(Math.min(1 + kicks++ * 0.15, 1.5));
 }
 
 async function start(stage: Stage) {
@@ -30,14 +30,11 @@ async function start(stage: Stage) {
     body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, false);
     body.setLinvel({ x: 0, y: 0, z: 0 }, false);
     body.setAngvel({ x: 0, y: 0, z: 0 }, false);
-    stage.loose = null;
-    stage.redraw();
     running = false;
-    kicks = 0;
+    kicks = 1;
   };
   const step = (now: number) => {
-    // Scrolling away tidies up: the story needs its box back.
-    if (film.t < at.shut) return home();
+    if (film.t < at.shut) return void (running = false);
     world.timestep = Math.min((now - last) / 1000, 1 / 30) || 1 / 60;
     last = now;
     world.step();
@@ -49,10 +46,11 @@ async function start(stage: Stage) {
     else requestAnimationFrame(step);
   };
   return (strength: number) => {
+    if (!stage.loose) home();
     const s = () => Math.random() - 0.5;
     const away = body.translation().x > 0 ? -1 : 1;
-    body.applyImpulse({ x: (2.2 + Math.random()) * away * strength, y: 6.2 * strength, z: s() * 2 }, true);
-    body.applyTorqueImpulse({ x: s() * 5 * strength, y: s() * 2.5, z: -3.4 * away * strength }, true);
+    body.applyImpulse({ x: (2.2 + Math.random()) * away * strength, y: 3.9 * strength, z: s() * 2 }, true);
+    body.applyTorqueImpulse({ x: s() * 3 * strength, y: s() * 2.5, z: -2.3 * away * strength }, true);
     if (!running) {
       running = true;
       last = performance.now();
