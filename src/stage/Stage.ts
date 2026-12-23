@@ -415,7 +415,8 @@ export class Stage {
     const to: Outfit = { model, ways };
     this.wanted = to;
     if (!this.bodies.has(model)) {
-      await this.fetchModel(model);
+      // If it fails it still goes on the stand, which keeps asking until it arrives.
+      await this.fetchModel(model).catch(() => {});
       // Somebody may have picked another shoe while this one was loading.
       if (this.wanted !== to) return;
     }

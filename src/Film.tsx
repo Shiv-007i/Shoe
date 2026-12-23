@@ -34,7 +34,7 @@ function Projector({ steady, onReady, onFail, onReset }: Props) {
         s.resize(size.width, size.height, viewport.dpr);
         await s.warm();
         if (gone) return;
-        await s.wear(get().model, get().ways, true).catch(() => {});
+        await s.wear(get().model, get().ways, true);
         if (gone) return;
         stage.current = s;
         film.stage = s;
@@ -48,10 +48,15 @@ function Projector({ steady, onReady, onFail, onReset }: Props) {
     film.lenis = lenis;
     if (get().panel) lenis.stop();
     // Browsers can take the graphics card away. If it is not back soon, the printed version takes over.
+    // Phones do it to pages in the background, so only time spent looking at the page counts.
     let giveUp = 0;
-    const lost = () => (giveUp = window.setTimeout(onFail, 4000));
+    const lost = () => {
+      clearTimeout(giveUp);
+      if (gl.getContext().isContextLost() && !document.hidden) giveUp = window.setTimeout(onFail, 4000);
+    };
     const back = () => (clearTimeout(giveUp), onReset?.());
     gl.domElement.addEventListener('webglcontextlost', lost);
+    document.addEventListener('visibilitychange', lost);
     gl.domElement.addEventListener('webglcontextrestored', back);
     // The other shoes are fetched one at a time: all of them on a computer, just the next two on a phone.
     let next = 0;
@@ -66,13 +71,14 @@ function Projector({ steady, onReady, onFail, onReset }: Props) {
     addEventListener('pointermove', point, { passive: true });
     const off = subscribe(() => {
       // While an order is being packed, the stage belongs to the order.
-      if (film.pack === null) s.wear(get().model, get().ways).catch(() => console.warn('That shoe did not load.'));
+      if (film.pack === null) void s.wear(get().model, get().ways);
     });
     return () => {
       gone = true;
       clearInterval(fetching);
       clearTimeout(giveUp);
       gl.domElement.removeEventListener('webglcontextlost', lost);
+      document.removeEventListener('visibilitychange', lost);
       gl.domElement.removeEventListener('webglcontextrestored', back);
       off();
       removeEventListener('pointermove', point);

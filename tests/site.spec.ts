@@ -213,6 +213,86 @@ test('the printed version takes over when the graphics card stays away', async (
   await expect(page.locator('canvas')).toHaveCount(0);
 });
 
+test('losing the graphics card in the background does not cost the visitor the 3D', async ({ page }) => {
+  await open(page);
+  const hide = (hidden: boolean) =>
+    page.evaluate((v) => {
+      Object.defineProperty(document, 'hidden', { get: () => v, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+  await hide(true);
+  await page.evaluate(() => {
+    const x = document.querySelector('canvas')!.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
+    x.loseContext();
+    Object.assign(window, { x });
+  });
+  await page.waitForTimeout(5000);
+  await expect(page.locator('html')).not.toHaveClass(/flat/);
+  // Back on the page, the wait starts.
+  await hide(false);
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => (window as unknown as { x: WEBGL_lose_context }).x.restoreContext());
+  await page.waitForTimeout(4000);
+  await expect(page.locator('html')).not.toHaveClass(/flat/);
+  await expect(page.locator('canvas')).toHaveCount(1);
+});
+
+for (const gap of [0, 150, 450])
+  test(`a double click on Explore (${gap} ms) goes back once, to the same scene`, async ({ page }) => {
+    await page.goto('about:blank');
+    await open(page);
+    await go(page, 14.2);
+    await toShop(page);
+    const explore = page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Explore' });
+    await explore.evaluate(async (e: HTMLElement, ms) => {
+      e.click();
+      if (ms) await new Promise((f) => setTimeout(f, ms));
+      e.click();
+    }, gap);
+    await page.waitForTimeout(2500);
+    await expect(page.locator('#shop')).toHaveCount(0);
+    expect(await story(page)).toBe('show-stomp');
+  });
+
+test('hurried clicks through the menu end where the last one said', async ({ page }) => {
+  await open(page);
+  await go(page, 14.2);
+  await page.evaluate(async () => {
+    const [logo, explore, , shop] = document.querySelectorAll<HTMLElement>('header button');
+    for (const b of [shop, explore, logo]) {
+      b.click();
+      await new Promise((f) => setTimeout(f, 180));
+    }
+  });
+  await expect(page.locator('#shop')).toHaveCount(0, { timeout: 6000 });
+  await expect(page.locator('#draw')).toHaveClass(/on/);
+  expect(await page.evaluate(() => location.hash)).not.toContain('shop');
+});
+
+test('the words of every scene can be read ahead of time', async ({ page }) => {
+  await open(page);
+  for (const name of ['Leaves a mark.', 'You said you would never wear clogs. They heard you.', 'They could be yours.']) await expect(page.getByRole('heading', { name })).toHaveCount(1);
+});
+
+test('a picked shoe turns up even if its first download fails', async ({ page }) => {
+  let bad = true;
+  let asked = 0;
+  await page.route('**/shoes/spike.bin', (r) => (asked++, bad ? r.fulfill({ status: 503, body: '' }) : r.continue()));
+  await open(page);
+  await go(page, 23.8, 1500);
+  const shot = () => page.locator('canvas').screenshot({ style: ONLY_3D });
+  const shift = await shot();
+  await page.locator('.reel').getByRole('radio', { name: 'SPIKE-07' }).check({ force: true });
+  await page.waitForTimeout(2000);
+  const empty = await shot();
+  bad = false;
+  await expect.poll(() => asked, { timeout: 9000 }).toBeGreaterThan(1);
+  await page.waitForTimeout(1500);
+  const spike = await shot();
+  expect(await changed(page, shift, spike)).toBeGreaterThan(0.03);
+  expect(await changed(page, empty, spike)).toBeGreaterThan(0.03);
+});
+
 test('two tabs share one bag', async ({ page, context }) => {
   const other = await context.newPage();
   for (const [p, id] of [[page, 'skid'], [other, 'slip']] as const) {

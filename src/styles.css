@@ -72,8 +72,8 @@ nav button:hover { background: var(--hot); color: var(--ink); }
 /* ------------------------------------------------ scenes */
 .scene { position: absolute; left: 0; right: 0; pointer-events: none; }
 .pin { position: sticky; top: 0; height: 100vh; height: 100svh; }
-/* Scenes that are not on are out of reach of the Tab key too, once they have faded. */
-.scene:not(.on) .pin { visibility: hidden; transition: visibility 0s 0.35s; }
+/* The controls of a scene that is not on are out of reach of the Tab key too. Its words stay, for screen readers. */
+.scene:not(.on) :is(button, input, .strip) { visibility: hidden; transition: visibility 0s 0.35s; }
 .scene.on button, .scene.on input, .scene.on label, .scene.on a, .scene.on .turn, .scene.on .product { pointer-events: auto; }
 /* Words land one beat after the picture, from slightly off to the side. */
 .hello > *, .shout > *, .side > *, .swatch, .product, .peel, .cue { opacity: 0; translate: -34px 0; transition: opacity 0.25s, translate 0.35s; will-change: opacity, translate; }

@@ -59,6 +59,8 @@ export function App() {
   const wipe = useRef<HTMLDivElement>(null);
   const shopButton = useRef<HTMLButtonElement>(null);
   const busy = useRef(false);
+  /** Explore has asked the browser to go back, and it has not happened yet. */
+  const leaving = useRef(false);
   /** How far down the film the visitor was when they left it. */
   const left = useRef({ y: 0, t: 0 });
 
@@ -99,12 +101,7 @@ export function App() {
     queued.current = null;
     if (next) await only(next);
   };
-  /** A scene can only take focus once it is showing, which is a frame or two after the jump. */
-  const focus = (el: HTMLElement, tries = 20) => {
-    const h = el.querySelector<HTMLElement>('h1, h2, h3');
-    h?.focus({ preventScroll: true });
-    if (h && document.activeElement !== h && tries) requestAnimationFrame(() => focus(el, tries - 1));
-  };
+  const focus = (el: HTMLElement) => el.querySelector<HTMLElement>('h1, h2, h3')?.focus({ preventScroll: true });
 
   /** Swaps the page behind the paint, and puts each page back where it was left. */
   const show = (p: Page) => {
@@ -147,6 +144,7 @@ export function App() {
     // A link can open the shop straight on one shoe.
     if (page.shoe) scrollTo(0, posterY(page.shoe));
     const f = () => {
+      leaving.current = false;
       set({ panel: null });
       void moves.current(read());
     };
@@ -180,6 +178,8 @@ export function App() {
         const move = (from: string, to: string) =>
           el.animate({ transform: [`translateX(${from}) skewX(-20deg)`, `translateX(${to}) skewX(-20deg)`] }, { duration: 380, easing: 'cubic-bezier(.6,0,.3,1)', fill: 'forwards' }).finished;
         await move('130%', '0%');
+        // This jump may have taken the place of the one that was going to close the shop.
+        if (film.away) show({ name: 'film' });
         land();
         await new Promise((f) => setTimeout(f, 90));
         await move('0%', '-130%');
@@ -189,8 +189,13 @@ export function App() {
   );
   /** Back to the film where it was left: the same thing the browser's Back button does. */
   const explore = () => {
+    // A second click on the way out would go back twice, or restart the story.
+    if (leaving.current || (busy.current && here({ name: 'film' }))) return;
     if (here({ name: 'film' })) return toFilm('draw', 0);
-    if (history.state?.inside) return history.back();
+    if (history.state?.inside) {
+      leaving.current = true;
+      return history.back();
+    }
     history.pushState({ inside: true }, '', href({ name: 'film' }));
     void moves.current({ name: 'film' });
   };
