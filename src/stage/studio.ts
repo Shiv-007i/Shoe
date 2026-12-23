@@ -16,7 +16,7 @@ export function makeStudio(gl: WebGLRenderer) {
   card(9, 2, 0, 5.8, -4, 6); // overhead bank
   card(8, 1.4, 1, 1.4, -9, 3); // low back glow
   const pmrem = new PMREMGenerator(gl);
-  const env = pmrem.fromScene(s, 0.03).texture;
+  const env = pmrem.fromScene(s).texture;
   pmrem.dispose();
   return env;
 }

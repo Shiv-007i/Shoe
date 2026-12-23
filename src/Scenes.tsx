@@ -1,11 +1,13 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { film } from './clock';
+import { MODELS, wayOf } from './models';
+import { Models } from './shop/Models';
 import { Product } from './shop/Product';
+import { Sticker } from './shop/Sticker';
 import { Ways } from './shop/Ways';
-import { rupees } from './shop/money';
 import { NOTES } from './stage/notes';
-import { at, worlds } from './stage/story';
-import { PRICE, WAYS, useStore } from './store';
+import { at } from './stage/story';
+import { set, useStore } from './store';
 
 interface SceneProps {
   id: string;
@@ -17,10 +19,11 @@ interface SceneProps {
   flat: boolean;
   still?: string;
   className?: string;
+  world?: string;
   children: ReactNode;
 }
 
-function Scene({ id, from, to, on = from, off = to, flat, still, className = '', children }: SceneProps) {
+function Scene({ id, from, to, on = from, off = to, flat, still, className = '', world, children }: SceneProps) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     if (flat) return;
@@ -34,7 +37,7 @@ function Scene({ id, from, to, on = from, off = to, flat, still, className = '',
       ref={ref}
       id={id}
       className={`scene ${className} ${flat ? 'on' : ''}`}
-      style={flat ? undefined : { top: `${from * 100}lvh`, height: `${(to - from + 1) * 100}lvh` }}
+      style={flat ? { background: world } : { top: `${from * 100}lvh`, height: `${(to - from + 1) * 100}lvh` }}
     >
       <div className="pin">
         {flat && still && <img className="still" src={still} alt="" loading="lazy" />}
@@ -130,7 +133,7 @@ function Swatches({ flat }: { flat: boolean }) {
       {!flat && (
         <div className="ticks" role="group" aria-label="Materials">
           {MATERIALS.map((m, i) => (
-            <button key={m.name} aria-current={i === now} onClick={() => film.lenis?.scrollTo(((m.t + 0.2) / at.end) * film.length(), { duration: 1.1 })}>
+            <button key={m.name} aria-current={i === now} onClick={() => film.lenis?.scrollTo(film.y(m.t + 0.2), { duration: 1.1 })}>
               {m.name}
             </button>
           ))}
@@ -140,36 +143,9 @@ function Swatches({ flat }: { flat: boolean }) {
   );
 }
 
-function Kick({ flat }: { flat: boolean }) {
-  const [state, setState] = useState<'idle' | 'loading' | 'ready' | 'failed'>('idle');
-  const [n, setN] = useState(0);
-  if (flat) return null;
-  const kick = async () => {
-    const stage = film.stage;
-    if (!stage || state === 'loading') return;
-    // The lid has to be shut first.
-    if (film.t < at.shut) film.to(at.end);
-    setState((s) => (s === 'ready' ? s : 'loading'));
-    try {
-      const { kickBox } = await import('./stage/kick');
-      await kickBox(stage);
-      setState('ready');
-      setN((k) => k + 1);
-    } catch (e) {
-      console.warn(e);
-      setState('failed');
-    }
-  };
-  const says = ['Kick the box', 'Again', 'Harder', 'It did nothing to you', 'Fine. Again'];
-  return (
-    <button className="button dark" onClick={kick} disabled={state === 'failed'}>
-      {state === 'failed' ? 'The box refuses' : state === 'loading' ? 'Lacing up' : says[Math.min(n, says.length - 1)]}
-    </button>
-  );
-}
-
-export function Scenes({ flat, jump }: { flat: boolean; jump: (id: string, t: number) => void }) {
-  const { way } = useStore();
+export function Scenes({ flat, toFilm, toShop }: { flat: boolean; toFilm: (id: string, t: number) => void; toShop: () => void }) {
+  const { model, way } = useStore();
+  const w = wayOf(model, way);
   const drag = useRef<number | null>(null);
   const turn = {
     onPointerDown: (e: React.PointerEvent) => {
@@ -184,7 +160,6 @@ export function Scenes({ flat, jump }: { flat: boolean; jump: (id: string, t: nu
     onPointerUp: () => (drag.current = null),
     onPointerCancel: () => (drag.current = null),
   };
-  const buy = () => jump('buy', at.buyHold + 0.25);
   return (
     <main style={flat ? undefined : { height: `${(at.end + 1) * 100}lvh` }}>
       <Scene id="draw" from={0} to={at.cut} off={at.cut + 0.12} flat={flat} still="./stills/draw.webp">
@@ -192,7 +167,7 @@ export function Scenes({ flat, jump }: { flat: boolean; jump: (id: string, t: nu
         <div className="hello">
           <p className="hand big">SHIFT-01</p>
           <p>It starts as a drawing. Scroll, and it gets real.</p>
-          <button className="button dark" onClick={buy}>Buy it, {rupees(PRICE)}</button>
+          <button className="button dark" onClick={toShop}>Shop all {MODELS.length === 4 ? 'four' : MODELS.length}</button>
         </div>
         {!flat && <p className="hand cue" aria-hidden="true">scroll, don’t blink</p>}
       </Scene>
@@ -223,38 +198,33 @@ export function Scenes({ flat, jump }: { flat: boolean; jump: (id: string, t: nu
         </div>
       </Scene>
 
-      <Scene id="colors" from={at.colors} to={at.buy} on={at.colorsHold - 0.25} off={at.buy + 0.1} flat={flat} still={`./stills/way-${way}.webp`} className={`w-way way-${way}`}>
-        {flat && <style>{`.way-${way}{background:${worlds[way].world}}`}</style>}
-        <h2 className="sr" tabIndex={-1}>Three colorways</h2>
+      <Scene id="colors" from={at.colors} to={at.buy} on={at.colorsHold - 0.25} off={at.buy + 0.1} flat={flat} className="w-way" world={flat ? w.world : undefined}>
+        <h2 className="sr" tabIndex={-1}>Four shoes, three colorways each</h2>
+        {flat && <Sticker model={model} way={way} className="solo" />}
         <div className="turn" {...turn} aria-hidden="true" />
-        <div className="picker">
+        <div className="picker" style={{ color: w.type }}>
+          <Models name="scene-model" />
           <p aria-live="polite">
-            <b>{WAYS.find((w) => w.id === way)!.name}</b> {WAYS.find((w) => w.id === way)!.look}
+            <b>{w.name}</b> {w.look}
           </p>
-          <Ways large name="scene-way" />
-          <button className="button dark" onClick={buy}>Get this one</button>
+          <Ways large name="scene-way" model={model} way={way} onPick={(id) => set({ way: id })} />
+          <button className="button dark" onClick={() => toFilm('buy', at.buyHold + 0.25)}>Get this one</button>
         </div>
       </Scene>
 
-      <Scene id="buy" from={at.buy} to={at.box} on={at.buyHold - 0.35} off={at.box + 0.1} flat={flat} still={`./stills/buy-${way}.webp`} className="w-paper">
+      <Scene id="buy" from={at.buy} to={at.print} on={at.buyHold - 0.35} off={at.print + 0.1} flat={flat} className="w-paper">
+        {flat && <Sticker model={model} way={way} className="solo" />}
         <div className="turn half" {...turn} aria-hidden="true" />
         {!flat && <Peel />}
         <Product />
       </Scene>
 
-      <Scene id="box" from={at.box} to={at.end} on={at.shut - 0.35} off={at.end + 1} flat={flat} still="./stills/box.webp" className="w-orange">
-        <footer className="end">
-          <h2 tabIndex={-1}>That’s the lid.</h2>
-          <div className="end-row">
-            <button className="button dark" onClick={buy}>Open it for {rupees(PRICE)}</button>
-            <Kick flat={flat} />
-            <button className="text-button" onClick={() => jump('draw', 0)}>Back to the drawing</button>
-          </div>
-          <p className="small">
-            OFFSTEP is a made-up brand and this is a demo. Nothing here can be bought and no card is ever asked for. The shoe, its materials and its light are all made in code.{' '}
-            <a href="https://github.com/Shiv-007i/Shoe">See how</a>
-          </p>
-        </footer>
+      <Scene id="print" from={at.print} to={at.end} on={at.printHold - 0.3} off={at.end + 0.4} flat={flat} still="./stills/print.webp" className="w-shop">
+        <div className="side">
+          <h2 className={flat ? '' : 'sr'} tabIndex={-1}>Now it’s flat.</h2>
+          <p>First it was a drawing. Then it was real. Keep going and it’s a poster, and posters are for sale.</p>
+          <button className="button dark" onClick={toShop}>Go to the shop</button>
+        </div>
       </Scene>
     </main>
   );

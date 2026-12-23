@@ -28,7 +28,7 @@ export async function loadShoe(url: string): Promise<ShoePart[]> {
     const tone = new Float32Array(m.vertices);
     for (let i = 0; i < m.vertices; i++) {
       for (let k = 0; k < 3; k++) {
-        pos[i * 3 + k] = (a[i * 8 + k] / 32767) * 2;
+        pos[i * 3 + k] = (a[i * 8 + k] / 32767) * 3;
         nor[i * 4 + k] = b[i * 16 + 8 + k];
       }
       tone[i] = a[i * 8 + 3] / 32767;

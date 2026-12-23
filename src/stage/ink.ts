@@ -1,4 +1,4 @@
-import { GLSL3, ShaderMaterial, Vector3 } from 'three';
+import { Color, GLSL3, IUniform, ShaderMaterial, Vector3 } from 'three';
 
 /** Shared by every pencilled part. */
 export const inkUniforms = {
@@ -11,10 +11,12 @@ export const inkUniforms = {
  * Draws a part twice at once: strokes that stick to its surface, and the data
  * (direction, part number, distance) the final pass turns into outlines.
  */
-export function inkMaterial(id: number, shade: number) {
+export function inkMaterial(id: number, shade: number, flat?: Record<string, IUniform>) {
+  const none = { value: new Color() };
+  const plain = flat ?? { uColA: none, uColB: none, uToneA: none, uToneB: none, uToned: { value: 0 }, uSweep: { value: null }, uRes: { value: null } };
   return new ShaderMaterial({
     glslVersion: GLSL3,
-    uniforms: { ...inkUniforms, uId: { value: id }, uShade: { value: shade } },
+    uniforms: { ...inkUniforms, ...plain, uId: { value: id }, uShade: { value: shade } },
     vertexShader: /* glsl */ `
       in float tone;
       out vec3 vObj, vObjN, vN, vWN;
@@ -33,10 +35,14 @@ export function inkMaterial(id: number, shade: number) {
       precision highp float;
       layout(location = 0) out vec4 oInk;
       layout(location = 1) out vec4 oData;
+      layout(location = 2) out vec4 oFlat;
       in vec3 vObj, vObjN, vN, vWN;
       in float vDepth, vTone;
       uniform vec3 uLight;
-      uniform float uGap, uId, uShade;
+      uniform float uGap, uId, uShade, uToned;
+      uniform vec3 uColA, uColB, uToneA, uToneB;
+      uniform vec4 uSweep;
+      uniform vec2 uRes;
 
       float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
       float noise(vec2 p) {
@@ -75,6 +81,9 @@ export function inkMaterial(id: number, shade: number) {
         float h = hatch(px, .7, dark) * b.x + hatch(py, .62, dark) * b.y + hatch(pz, .62, dark) * b.z;
         float deep = smoothstep(.5, .95, dark) * .95;
         h = max(h, (hatch(px, -.5, deep) * b.x + hatch(py, -.42, deep) * b.y + hatch(pz, -.42, deep) * b.z) * .85);
+        vec2 q = (gl_FragCoord.xy / uRes - .5) * vec2(uRes.x / uRes.y, 1.);
+        float far = step(uSweep.z, dot(q, uSweep.xy));
+        oFlat = vec4(mix(mix(uColA, uColB, far), mix(uToneA, uToneB, far), uToned * smoothstep(.35, .65, vTone)), lit);
         oInk = vec4(h, dark, 0., 1.);
         oData = vec4(n.xy * .5 + .5, (uId + step(.5, vTone) * .5) / 32., vDepth);
       }`,

@@ -4,8 +4,10 @@ import { Color, GLSL3, ShaderMaterial, Texture, Vector2, Vector4 } from 'three';
  * The Cut. Every pixel is on one side of the slash or the other, and each side has its own look:
  * a pencil drawing on paper, or the real shoe in a coloured world.
  */
-export function makeComposite() {
+export function makeComposite(sticker = false) {
   return new ShaderMaterial({
+    // Cutting stickers is a studio job. Visitors' machines never have to compile it.
+    defines: sticker ? { STICKER: '' } : {},
     glslVersion: GLSL3,
     depthTest: false,
     depthWrite: false,
@@ -13,11 +15,12 @@ export function makeComposite() {
       tReal: { value: null as Texture | null },
       tInk: { value: null as Texture | null },
       tData: { value: null as Texture | null },
+      tFlat: { value: null as Texture | null },
       tWord: { value: null as Texture | null },
       uRes: { value: new Vector2(1, 1) },
       uDpr: { value: 1 },
       uLine: { value: new Vector4(0.94, -0.34, 2, 0.05) }, // normal, offset, half width of the slash
-      uModeA: { value: 0 }, // 0 pencil, 1 real
+      uModeA: { value: 0 }, // 0 pencil, 1 real, 2 print
       uModeB: { value: 1 },
       uWorldA: { value: new Color() },
       uWorldB: { value: new Color() },
@@ -29,15 +32,23 @@ export function makeComposite() {
       uGuides: { value: new Vector4(0, 0, 0, 0) }, // the shoe's box on screen, for construction lines
       uGuideInk: { value: 0 },
       uSeed: { value: 0 },
+      uTime: { value: 0 },
+      uSpeed: { value: 0 }, // how hard the visitor is scrolling
+      uPatA: { value: new Vector2(0, 0) }, // background pattern: kind, strength
+      uPatB: { value: new Vector2(0, 0) },
+      uInkA: { value: new Color() },
+      uInkB: { value: new Color() },
     },
     vertexShader: `out vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
     fragmentShader: /* glsl */ `
       precision highp float;
       in vec2 vUv;
       out vec4 outColor;
-      uniform sampler2D tReal, tInk, tData, tWord;
+      uniform sampler2D tReal, tInk, tData, tFlat, tWord;
       uniform vec2 uRes;
-      uniform float uDpr, uModeA, uModeB, uDraw, uGuideInk, uSeed;
+      uniform float uDpr, uModeA, uModeB, uDraw, uGuideInk, uSeed, uTime, uSpeed;
+      uniform vec2 uPatA, uPatB;
+      uniform vec3 uInkA, uInkB;
       uniform vec4 uLine, uWord, uGuides;
       uniform vec3 uWorldA, uWorldB, uTypeA, uTypeB, uSlash;
 
@@ -69,6 +80,27 @@ export function makeComposite() {
         p += .5;
         if (p.x < 0. || p.x > 1. || p.y < 0. || p.y > 1.) return 0.;
         return texture(tWord, p).r;
+      }
+      // Moving wallpaper. Every kind is a hard-edged shape, like cut paper.
+      float pattern(vec2 q, float kind) {
+        float t = uTime;
+        if (kind < .5) return 0.;
+        vec2 r = vec2(q.x * .94 - q.y * .34, q.x * .34 + q.y * .94);
+        if (kind < 1.5) { // speed bars
+          float row = floor(r.y * 13.);
+          float x = r.x * .9 + t * (.5 + hash(vec2(row, 2.)) * .9) + hash(vec2(row, 7.)) * 9.;
+          return step(.62, fract(x)) * step(.35, hash(vec2(row, floor(x)))) * step(.16, fract(r.y * 13.));
+        }
+        if (kind < 2.5) { // checker, rolling
+          vec2 c = floor(vec2(r.x * 7. + t * .7, r.y * 7.));
+          return mod(c.x + c.y, 2.);
+        }
+        if (kind < 3.5) { // burst, ticking round
+          float a = atan(q.y + .06, q.x) / 6.28318 + floor(t * 6.) / 160.;
+          return step(.5, fract(a * 20.)) * smoothstep(.1, .12, length(q));
+        }
+        float y = q.y * 9. + sin(q.x * 9. + t * 1.6) * .32 + sin(q.x * 4. - t) * .3; // waves
+        return step(.5, fract(y));
       }
       float ruled(float d, float along, float px) {
         float wob = (noise(vec2(along * 6., 3.)) - .5) * 2. * px;
@@ -114,10 +146,52 @@ export function makeComposite() {
         // The sheet under the shoe is a touch smudged.
         return col;
       }
-      vec3 real(vec2 uv, vec2 q, vec3 world, vec3 type) {
+      /** Screen print: three flat tones, halftone in the shade, one heavy line. */
+      vec4 screen(vec2 uv, vec2 q, vec3 world, vec3 type, vec3 ink2, vec2 pat) {
+        vec2 fp = uv * uRes / uDpr;
+        vec2 w = (vec2(noise(fp * .02 + uSeed), noise(fp * .02 + 40. + uSeed)) - .5) * 3.2 * uDpr / uRes;
+        vec2 u = uv + w;
+        vec4 f = texture(tFlat, u);
+        float on = texture(tInk, u).a;
+        vec3 col = srgb(f.rgb);
+        vec2 g = mat2(.8, .6, -.6, .8) * fp / 6.5;
+        float shade = smoothstep(.62, .12, f.a);
+        float dots = smoothstep(.06, -.06, length(fract(g) - .5) - sqrt(shade) * .72);
+        vec3 deep = col * vec3(.6, .55, .72) + vec3(.02, .015, .05);
+        col = mix(col, deep, dots);
+        col = mix(col, mix(col, vec3(1.), .6), step(.93, f.a) * step(dot(col, vec3(.33)), .9));
+        float line = max(outline(u, 1.5 * uDpr), outline(uv + w * .6, 2.6 * uDpr) * .9);
+        col = mix(col, vec3(.075, .075, .085), clamp(line * 1.25, 0., 1.));
+        on = max(on, step(.5, line));
+        #ifdef STICKER
+        {
+          float halo = on;
+          for (int i = 0; i < 20; i++) {
+            float a = float(i) * .31416;
+            vec2 o = vec2(cos(a), sin(a)) * uDpr / uRes;
+            halo = max(halo, max(texture(tInk, u + o * 9.).a, texture(tInk, u + o * 5.).a));
+          }
+          halo = smoothstep(.3, .7, halo);
+          return vec4(mix(vec3(1.), col, on) * halo, halo);
+        }
+        #endif
+        vec3 bg = mix(world, ink2, pattern(q, pat.x) * pat.y);
+        bg = mix(bg, type, word(q) * uWord.w);
+        // A hard shadow, printed a little off register.
+        float drop = texture(tInk, uv + vec2(-.016 * uRes.y / uRes.x, .024)).a;
+        bg = mix(bg, vec3(.075, .075, .085), drop * .9);
+        return vec4(mix(bg, col, on), 1.);
+      }
+      vec3 real(vec2 uv, vec2 q, vec3 world, vec3 type, vec3 ink2, vec2 pat) {
         vec2 fp = uv * uRes / uDpr;
         float glow = exp(-dot(q - vec2(-.08, .06), q - vec2(-.08, .06)) * 1.9);
-        vec3 bg = world * (.84 + .2 * glow);
+        vec3 bg = mix(world, ink2, pattern(q, pat.x) * pat.y);
+        if (uSpeed > .01) {
+          vec2 r = vec2(dot(q, vec2(.94, -.34)), dot(q, vec2(.34, .94)));
+          float n = noise(vec2(r.y * 130., r.x * 1.1 + 3.)) * noise(vec2(r.y * 41., r.x * .6));
+          bg = mix(bg, type, smoothstep(.42, .5, n) * uSpeed * .55);
+        }
+        bg *= .84 + .2 * glow;
         bg *= .985 + .03 * noise(fp * .9);
         float m = word(q) * uWord.w;
         bg = mix(bg, type, m);
@@ -135,7 +209,13 @@ export function makeComposite() {
         float mode = mix(uModeA, uModeB, far);
         vec3 world = mix(uWorldA, uWorldB, far);
         vec3 type = mix(uTypeA, uTypeB, far);
-        vec3 c = mode < .5 ? pencil(vUv, q, world) : real(vUv, q, world, type);
+        vec3 ink2 = mix(uInkA, uInkB, far);
+        vec2 pat = mix(uPatA, uPatB, far);
+        #ifdef STICKER
+        outColor = screen(vUv, q, world, type, ink2, pat);
+        return;
+        #endif
+        vec3 c = mode < .5 ? pencil(vUv, q, world) : mode < 1.5 ? real(vUv, q, world, type, ink2, pat) : screen(vUv, q, world, type, ink2, pat).rgb;
         if (uLine.w > 0.) {
           // Dry-brushed slab: solid at the heart, streaky where it lifts off the page.
           float w = uLine.w;

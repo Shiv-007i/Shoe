@@ -1,13 +1,11 @@
 import type { World } from '@dimforge/rapier3d-compat';
 import type { Stage } from './Stage';
-import { at } from './story';
-import { film } from '../clock';
 
 const MID = 0.8; // the box's centre above its base
 let kick: ((strength: number) => void) | null = null;
 let kicks = 0;
 
-/** Physics cannot play backwards, so it stays out of the story and lives only here. Loads on the first kick. */
+/** Physics cannot play backwards, so it stays out of the story and lives only here, once the order is packed. Loads on the first kick. */
 export async function kickBox(stage: Stage) {
   if (!kick) kick = await start(stage);
   kick(Math.min(1 + kicks++ * 0.15, 1.5));
@@ -34,7 +32,7 @@ async function start(stage: Stage) {
     kicks = 1;
   };
   const step = (now: number) => {
-    if (film.t < at.shut) return void (running = false);
+    if (stage.input.pack === null) return void (running = false);
     world.timestep = Math.min((now - last) / 1000, 1 / 30) || 1 / 60;
     last = now;
     world.step();

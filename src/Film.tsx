@@ -8,24 +8,31 @@ import { get, subscribe } from './store';
 
 const phone = () => matchMedia('(pointer: coarse)').matches || innerWidth <= 820;
 
-function Projector({ onReady, onFail }: { onReady: () => void; onFail: () => void }) {
+interface Props {
+  /** Holds idle movement still. */
+  steady: boolean;
+  onReady: () => void;
+  onFail: () => void;
+}
+
+function Projector({ steady, onReady, onFail }: Props) {
   const { gl, size, viewport, setDpr } = useThree();
   const stage = useRef<Stage>(null);
   const slow = useRef({ n: 0, sum: 0, cap: 0 });
 
   useEffect(() => {
     const s = new Stage(gl, phone());
-    stage.current = s;
-    film.stage = s;
+    s.input.steady = steady;
     let gone = false;
     s.load()
-      .then(() => {
+      .then(async () => {
         if (gone) return;
         s.resize(size.width, size.height, viewport.dpr);
-        s.wear(get().way, true);
-        s.warm();
+        await s.warm();
+        if (gone) return;
+        stage.current = s;
+        film.stage = s;
         onReady();
-        s.open();
       })
       .catch((e) => {
         console.warn(e);
@@ -37,7 +44,10 @@ function Projector({ onReady, onFail }: { onReady: () => void; onFail: () => voi
       if (e.pointerType === 'mouse') s.input.pointer = [(e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1];
     };
     addEventListener('pointermove', point, { passive: true });
-    const off = subscribe(() => s.wear(get().way));
+    const off = subscribe(() => {
+      // While an order is being packed, the stage belongs to the order.
+      if (film.pack === null) s.wear(get().model, get().way).catch(() => console.warn('That shoe did not load.'));
+    });
     return () => {
       gone = true;
       off();
@@ -48,6 +58,7 @@ function Projector({ onReady, onFail }: { onReady: () => void; onFail: () => voi
     };
   }, [gl]);
 
+  // The stage joins the page once it is warm.
   useEffect(() => stage.current?.resize(size.width, size.height, viewport.dpr), [size, viewport.dpr]);
 
   // Priority 1 hands the whole frame to the stage.
@@ -55,10 +66,13 @@ function Projector({ onReady, onFail }: { onReady: () => void; onFail: () => voi
     const s = stage.current;
     if (!s) return;
     film.lenis?.raf(performance.now());
-    const len = film.length();
-    film.t = s.input.t = len > 0 ? Math.min(1, Math.max(0, scrollY / len)) * at.end : 0;
+    const screen = film.screen();
+    film.t = s.input.t = Math.min(at.end, Math.max(0, scrollY / screen));
+    s.input.pack = film.pack;
     s.input.peel = film.peel;
-    const drew = s.frame(Math.min(dt, 0.05));
+    // Under the flat shop there is nothing to see, so nothing is drawn.
+    const hidden = film.pack === null && scrollY > (at.end + 1) * screen;
+    const drew = !hidden && s.frame(Math.min(dt, 0.05));
     film.listeners.forEach((f) => f(film.t));
     // If the machine keeps falling behind, draw fewer pixels rather than fewer frames.
     const w = slow.current;
@@ -74,7 +88,7 @@ function Projector({ onReady, onFail }: { onReady: () => void; onFail: () => voi
   return null;
 }
 
-export default function Film(props: { onReady: () => void; onFail: () => void }) {
+export default function Film(props: Props) {
   return (
     <div className="film" aria-hidden="true">
       <Canvas shadows="percentage" dpr={[1, phone() ? 1.5 : 1.75]} flat linear gl={{ antialias: false, alpha: false, powerPreference: 'high-performance' }}>

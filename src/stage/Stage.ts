@@ -3,10 +3,11 @@ import {
   NearestFilter, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Quaternion, SRGBColorSpace, Scene, ShaderMaterial, ShadowMaterial, Texture, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import { ShoePart, loadShoe } from '../shoe/load';
-import { ColorwayId, ShoeMaterials, makeMaterials } from '../shoe/materials';
+import { ColorwayId, ModelId, modelOf } from '../models';
+import { ShoeMaterials, makeMaterials } from '../shoe/materials';
 import { makeComposite } from './composite';
 import { inkMaterial, inkUniforms } from './ink';
-import { Look, Pose, at, ease, poseAt, slashAt, wordAt, worlds } from './story';
+import { Look, Pose, at, ease, packAt, poseAt, slashAt, wordAt, worldOf } from './story';
 import { NOTES } from './notes';
 import { makeStudio } from './studio';
 
@@ -25,9 +26,20 @@ const floorShader = (body: string) => ({
   fragmentShader: body,
 });
 
+interface Worn {
+  model: ModelId;
+  way: ColorwayId;
+}
+
 export class Stage {
   /** Written by the page. */
-  input = { t: 0, way: '01' as ColorwayId, peel: 0, pointer: [0, 0] as [number, number], still: false };
+  input = {
+    t: 0, peel: 0, pointer: [0, 0] as [number, number], still: false,
+    /** Nothing moves unless it is told to. For tests and printed stills. */
+    steady: false,
+    /** Seconds into the packing scene, or null when nobody is checking out. */
+    pack: null as number | null,
+  };
   /** Read by the page: where each note's anchor sits, in CSS pixels. */
   anchors = NOTES.map(() => [0, 0] as [number, number]);
   pose!: Pose;
@@ -42,24 +54,33 @@ export class Stage {
   private post = makeComposite();
   private mats: ShoeMaterials;
   private realRT = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 });
-  private inkRT = new WebGLRenderTarget(4, 4, { type: HalfFloatType, count: 2, minFilter: NearestFilter, magFilter: LinearFilter });
+  private inkRT = new WebGLRenderTarget(4, 4, { type: HalfFloatType, count: 3, minFilter: NearestFilter, magFilter: LinearFilter });
   private printRT = new WebGLRenderTarget(1024, 512, { generateMipmaps: true });
   private shoe = new Group();
   private inkShoe = new Group();
+  private bodies = new Map<ModelId, { shoe: Group; ink: Group; layers: Map<string, Group[]> }>();
   private layers = new Map<string, Group[]>();
+  private tissue: Group[] = [];
+  private tape: Mesh[] = [];
   private box = new Group();
   private lid = new Group();
   private key = new DirectionalLight('#fff1df', 2.4);
   private cast = new ShadowMaterial({ opacity: 0.2 });
   private blob = { uShade: { value: 1 }, uSpread: { value: 1 } };
-  private print = { tPrint: { value: this.printRT.texture }, uOn: { value: 0 } };
+  private print = { tPrint: { value: this.printRT.texture }, uOn: { value: 0 }, uWalk: { value: 0 } };
   private words = new Map<string, Texture>();
   private w = 1;
   private h = 1;
   private dpr = 1;
   private born = -1;
-  private sweep: { from: ColorwayId; to: ColorwayId; k: number } | null = null;
-  private worn: ColorwayId = '01';
+  private sweep: { from: Worn; to: Worn; k: number } | null = null;
+  private worn: Worn = { model: 'shift', way: '01' };
+  private hop = 1;
+  private clock = 0;
+  private lastT = 0;
+  private speed = 0;
+  private lastScene = '';
+  private cutter: ShaderMaterial | null = null;
   private peel = 0;
   private lean = [0, 0];
   private spin = 0;
@@ -96,8 +117,19 @@ export class Stage {
     const mark = new Mesh(
       plane,
       new ShaderMaterial({
-        ...floorShader(`precision highp float; in vec2 p; out vec4 o; uniform sampler2D tPrint; uniform float uOn;
-          void main() { vec2 u = p / vec2(3.8, 1.9) + .5; if (min(u.x, u.y) < 0. || max(u.x, u.y) > 1.) discard; o = vec4(.05, .05, .055, texture(tPrint, u).r * uOn * .94); }`),
+        ...floorShader(`precision highp float; in vec2 p; out vec4 o; uniform sampler2D tPrint; uniform float uOn, uWalk;
+          float foot(vec2 q) { vec2 u = q / vec2(3.8, 1.9) + .5; return min(u.x, u.y) < 0. || max(u.x, u.y) > 1. ? 0. : texture(tPrint, u).r; }
+          void main() {
+            float a = foot(p) * uOn;
+            // Somebody walks past behind it, one foot after the other.
+            for (int i = 0; i < 9; i++) {
+              float f = float(i), side = mod(f, 2.) * 2. - 1.;
+              vec2 q = (p - vec2(8.2 - f * 2.05, -3.7 + side * .62)) * 1.25;
+              q.y *= side;
+              a = max(a, foot(q) * step(f + 1., uWalk * 9.) * .8);
+            }
+            o = vec4(.05, .05, .055, a * .94);
+          }`),
         uniforms: this.print,
       }),
     );
@@ -116,6 +148,7 @@ export class Stage {
         float dark = exp(-pow(dot(q, q), 1.6) * 1.1) * .8 * uShade2;
         oInk = vec4(max(hatch(vObj.xz, .28, dark), hatch(vObj.xz, -.1, dark * dark) * .9), .55, 0., 0.);
         oData = vec4(0.);
+        oFlat = vec4(0.);
       }`);
     Object.assign(inkFloor.uniforms, { uShade2: this.blob.uShade, uSpread: this.blob.uSpread });
     inkFloor.depthWrite = false;
@@ -131,12 +164,30 @@ export class Stage {
   }
 
   async load() {
-    const [parts] = await Promise.all([
-      loadShoe(`${import.meta.env.BASE_URL}${this.lite ? 'shoe-lite' : 'shoe'}.bin`),
-      document.fonts.load('italic 900 200px "Anybody Variable"', 'OFFSTEP'),
-    ]);
+    await Promise.all([this.fetchModel('shift'), document.fonts.load('italic 900 200px "Anybody Variable"', 'OFFSTEP')]);
+    this.mats.dress('shift', '01');
+  }
+
+  private pending = new Map<ModelId, Promise<void>>();
+  /** Brings a shoe into the studio. Each one loads the first time somebody asks for it. */
+  fetchModel(id: ModelId) {
+    let p = this.pending.get(id);
+    if (!p) {
+      p = this.build(id).catch((e) => {
+        this.pending.delete(id);
+        throw e;
+      });
+      this.pending.set(id, p);
+    }
+    return p;
+  }
+
+  private async build(id: ModelId) {
+    const parts = await loadShoe(`${import.meta.env.BASE_URL}shoes/${id}${this.lite ? '-lite' : ''}.bin`);
+    const body = { shoe: new Group(), ink: new Group(), layers: new Map<string, Group[]>() };
+    body.shoe.visible = body.ink.visible = false;
     const shades: Record<string, number> = {
-      knit: 0.62, suede: 0.78, synthetic: 0.3, accent: 0.16, tpu: 0.02, foam: 0.02, rubber: 0.85, lace: 0.7, webbing: 0.7, lining: 0.8, tongue: 0.6, insole: 0.2, thread: 0, eyelet: 0,
+      knit: 0.62, canvas: 0.2, suede: 0.78, synthetic: 0.3, accent: 0.16, tpu: 0.02, foam: 0.02, rubber: 0.85, lace: 0.7, webbing: 0.7, lining: 0.8, tongue: 0.6, insole: 0.2, thread: 0, eyelet: 0,
     };
     parts.forEach((p, i) => {
       const slot = (root: Group) => {
@@ -145,18 +196,28 @@ export class Stage {
           g = new Group();
           g.name = p.group;
           root.add(g);
-          this.layers.set(p.group, [...(this.layers.get(p.group) ?? []), g]);
+          body.layers.set(p.group, [...(body.layers.get(p.group) ?? []), g]);
         }
         return g;
       };
       const m = new Mesh(p.geometry, this.mats.get(p.material));
       m.castShadow = p.material !== 'thread';
       m.receiveShadow = true;
-      slot(this.shoe).add(m);
-      slot(this.inkShoe).add(new Mesh(p.geometry, inkMaterial(i + 1, shades[p.material])));
-      if (p.group === 'outsole') this.stampPrint(p.geometry);
+      slot(body.shoe).add(m);
+      slot(body.ink).add(new Mesh(p.geometry, inkMaterial(i + 1, shades[p.material], { ...this.mats.flat(p.material), ...this.mats.cut })));
+      if (p.group === 'outsole' && id === 'shift') this.stampPrint(p.geometry);
     });
-    this.mats.dress('01');
+    this.shoe.add(body.shoe);
+    this.inkShoe.add(body.ink);
+    this.bodies.set(id, body);
+  }
+
+  /** Puts one shoe on the stand and the others away. */
+  private show(id: ModelId) {
+    if (!this.bodies.has(id)) id = 'shift';
+    for (const [k, b] of this.bodies) b.shoe.visible = b.ink.visible = k === id;
+    this.layers = this.bodies.get(id)?.layers ?? this.layers;
+    return id;
   }
 
   /** Reads the real outsole from below, so the footprint is the shoe's own. */
@@ -182,11 +243,21 @@ export class Stage {
     this.gl.setRenderTarget(null);
   }
 
+  private labels: ((code: string) => void)[] = [];
+  private named: ModelId = 'shift';
+  /** Prints the shoe's name on its box. */
+  private nameBox(id: ModelId) {
+    if (id === this.named) return;
+    this.named = id;
+    this.labels.forEach((f) => f(modelOf(id).code));
+  }
+
   private makeBox() {
     const W = 3.9, H = 1.55, D = 1.85, w = 0.035;
     const card = new MeshStandardMaterial({ color: '#17171a', roughness: 0.78 });
     const inside = new MeshStandardMaterial({ color: '#e9e0d0', roughness: 0.95 });
-    const label = (text: string, sub: string, aspect: number) => {
+    const label = (text: string, aspect: number) => {
+      let sub = 'SHIFT-01';
       const c = document.createElement('canvas');
       c.width = 1536;
       c.height = Math.round(1536 / aspect);
@@ -219,6 +290,11 @@ export class Stage {
         t.needsUpdate = true;
         this.last = '';
       });
+      this.labels.push((code) => {
+        sub = code;
+        paint();
+        t.needsUpdate = true;
+      });
       return new MeshStandardMaterial({ map: t, roughness: 0.72 });
     };
     const wall = (sx: number, sy: number, sz: number, x: number, y: number, z: number, into: Group, mat: MeshStandardMaterial | MeshStandardMaterial[]) => {
@@ -227,7 +303,7 @@ export class Stage {
       m.castShadow = m.receiveShadow = true;
       into.add(m);
     };
-    const front = label('OFFSTEP', 'SHIFT-01', W / H);
+    const front = label('OFFSTEP', W / H);
     wall(W, w, D, 0, w / 2, 0, this.box, [card, card, inside, card, card, card]);
     wall(W, H, w, 0, H / 2, D / 2, this.box, [card, card, card, card, front, inside]);
     wall(W, H, w, 0, H / 2, -D / 2, this.box, [card, card, card, card, inside, card]);
@@ -236,12 +312,31 @@ export class Stage {
     // The lid swings on its back edge.
     const L = this.lid;
     L.position.set(0, H + 0.01, -D / 2 - 0.02);
-    const top = label('MOVE DIFFERENT', 'SHIFT-01', W / D);
+    const top = label('MOVE DIFFERENT', W / D);
     wall(W + 0.1, w, D + 0.1, 0, 0.02, D / 2, L, [card, card, top, inside, card, card]);
     wall(W + 0.1, 0.34, w, 0, -0.15, D + 0.05, L, card);
     wall(w, 0.34, D + 0.1, -W / 2 - 0.05, -0.15, D / 2, L, card);
     wall(w, 0.34, D + 0.1, W / 2 + 0.05, -0.15, D / 2, L, card);
     this.box.add(L);
+    // Tissue flaps, front and back, waiting to be folded over.
+    const thin = new MeshStandardMaterial({ color: '#f6efe2', roughness: 1, side: DoubleSide });
+    for (const s of [1, -1]) {
+      const flap = new Group();
+      const sheet = new Mesh(new PlaneGeometry(W - 0.12, D * 0.56).rotateX(-Math.PI / 2).translate(0, 0, (-s * D * 0.56) / 2), thin);
+      sheet.castShadow = sheet.receiveShadow = true;
+      flap.add(sheet);
+      flap.position.set(0, H * 0.94 + (s > 0 ? 0.012 : 0), (s * (D - 0.09)) / 2);
+      this.box.add(flap);
+      this.tissue.push(flap);
+    }
+    // One strip of tape: over the lid, then down the front.
+    const sticky = new MeshStandardMaterial({ color: '#ff5a1c', roughness: 0.45 });
+    const over = new Mesh(new BoxGeometry(0.36, 0.012, D + 0.16).translate(0, 0, (D + 0.16) / 2), sticky);
+    over.position.set(1.66, 0.045, -0.03);
+    const down = new Mesh(new BoxGeometry(0.36, 0.86, 0.012).translate(0, -0.43, 0), sticky);
+    down.position.set(1.66, 0.05, D + 0.125);
+    L.add(over, down);
+    this.tape = [over, down];
     // Tissue paper, creased.
     const tissue = new PlaneGeometry(W - 0.1, D - 0.1, 26, 14).rotateX(-Math.PI / 2);
     const p = tissue.attributes.position;
@@ -308,30 +403,56 @@ export class Stage {
     this.born = performance.now();
   }
 
-  wear(way: ColorwayId, instant = false) {
-    this.input.way = way;
-    if (way === this.worn && !this.sweep) return;
+  /** Changes the shoe on the stand. A new design hops in; a new colour is swept on by the slash. */
+  async wear(model: ModelId, way: ColorwayId, instant = false) {
+    this.wanted = { model, way };
+    if (!this.bodies.has(model)) {
+      await this.fetchModel(model);
+      // Somebody may have picked another shoe while this one was loading.
+      if (this.wanted.model !== model || this.wanted.way !== way) return;
+    }
+    if (model === this.worn.model && way === this.worn.way && !this.sweep) return;
+    const to = { model, way };
     if (instant) {
-      this.worn = way;
       this.sweep = null;
-    } else this.sweep = { from: this.sweep && this.sweep.k > 0.5 ? this.sweep.to : this.worn, to: way, k: 0 };
-    this.worn = way;
+      this.hop = 1;
+    } else {
+      this.sweep = { from: this.sweep && this.sweep.k > 0.5 ? this.sweep.to : this.worn, to, k: 0 };
+      if (model !== this.worn.model) this.hop = 0;
+    }
+    this.worn = to;
+    this.last = '';
   }
+  private wanted: Worn = { model: 'shift', way: '01' };
 
   turn(by: number) {
     this.spinTo += by;
   }
 
-  private look(l: Look | null, way: ColorwayId): Look & { way: ColorwayId } {
-    return { ...(l ?? { mode: 1, ...worlds[way] }), way: l?.way ?? way } as Look & { way: ColorwayId };
+  private look(l: Look | null, worn: Worn, on: ModelId): Look & { way: ColorwayId } {
+    const mine = worn.model === on ? worn.way : '01';
+    return { ...(l ?? worldOf(worn.model, worn.way)), way: l?.way && on === 'shift' ? l.way : mine };
   }
 
   frame(dt: number) {
     const { input } = this;
     const t = input.t;
     const portrait = this.w / this.h < 0.8;
-    const p = (this.pose = poseAt(t, portrait, this.pose));
-    const showroom = t > at.colorsHold - 0.4 && t < at.box + 0.2;
+    const packing = input.pack !== null;
+    const p = (this.pose = packing ? packAt(input.pack!, portrait, this.worn.model === 'stomp', { ...this.pose }) : poseAt(t, portrait, this.pose));
+    const showroom = !packing && t > at.colorsHold - 0.4 && t < at.print + 0.2;
+    this.speed = input.steady || input.still || packing ? 0 : damp(this.speed, Math.min(1, Math.abs(t - this.lastT) / Math.max(dt, 0.004) / 1.7), 7, dt);
+    if (this.speed < 0.004) this.speed = 0;
+    this.lastT = t;
+    if (this.hop < 1) {
+      this.hop = input.still ? 1 : Math.min(1, this.hop + dt / 0.85);
+      p.y += Math.sin(this.hop * Math.PI) * 1.5;
+      p.turn += ease(this.hop) * Math.PI * 2;
+    }
+    // The story is always told with SHIFT-01. From the colorways on, it is the visitor's shoe.
+    const mid = (at.colors + at.colorsHold - 0.05) / 2;
+    const next = packing ? this.worn.model : t < mid ? 'shift' : this.hop < 0.5 && this.sweep ? this.sweep.from.model : this.worn.model;
+    const on = this.show(next);
     if (!showroom) this.spinTo = 0;
     this.spin = input.still ? this.spinTo : damp(this.spin, this.spinTo, 7, dt);
     this.lean[0] = damp(this.lean[0], input.pointer[0], 3, dt);
@@ -339,7 +460,7 @@ export class Stage {
     const draw = this.born < 0 ? 0 : input.still ? 1 : Math.min(1, (performance.now() - this.born) / 2100);
 
     // Which slash is in play: the story's, the visitor's colour change, or the one they drag.
-    let { near, far, k } = slashAt(t);
+    let { near, far, k } = packing ? { near: null, far: null, k: 0 } : slashAt(t);
     let wayA = this.worn;
     let wayB = this.worn;
     let width = 0.062 - 0.052 * ease((t - at.apart - 0.2) / 0.6) * (t < at.close + 0.5 ? 1 : 0);
@@ -358,8 +479,8 @@ export class Stage {
         offset = reach - 2 * reach * k;
       }
     }
-    const peelOn = t > at.buyHold - 0.05 && t < at.box && !this.sweep ? 1 : 0;
-    this.peel = peelOn ? damp(this.peel, input.peel, 9, input.still ? 9 : dt) * Math.min(1, (at.box - t) * 6) : 0;
+    const peelOn = t > at.buyHold - 0.05 && t < at.print && !this.sweep && !packing ? 1 : 0;
+    this.peel = peelOn ? damp(this.peel, input.peel, 9, input.still ? 9 : dt) * Math.min(1, (at.print - t) * 6) : 0;
     if (this.peel > 0.002) {
       far = near;
       near = { mode: 0, world: '#ece4d6', type: '#141416' };
@@ -368,8 +489,8 @@ export class Stage {
       k = 0.5;
       width = 0.011;
     }
-    const a = this.look(near, wayA);
-    const b = this.look(far, wayB);
+    const a = this.look(near, wayA, on);
+    const b = this.look(far, wayB, on);
     if (k <= 0) offset = 9;
     if (k >= 1) offset = -9;
     u.uLine.value.set(0.9403, -0.3403, offset, k <= 0 || k >= 1 ? 0 : width);
@@ -380,7 +501,11 @@ export class Stage {
     u.uTypeA.value.set(a.type).convertLinearToSRGB();
     u.uTypeB.value.set(b.type).convertLinearToSRGB();
     u.uSlash.value.set(this.peel > 0.002 ? '#ff6a1e' : a.world === '#ff6a1e' && b.world !== '#ece4d6' ? '#141416' : b.world === '#ff6a1e' && a.mode ? '#141416' : '#ff4f12').convertLinearToSRGB();
-    this.mats.dress(a.way, b.way);
+    u.uPatA.value.set(...(a.pat ?? [0, 0]));
+    u.uPatB.value.set(...(b.pat ?? [0, 0]));
+    u.uInkA.value.set(a.ink ?? a.world).convertLinearToSRGB();
+    u.uInkB.value.set(b.ink ?? b.world).convertLinearToSRGB();
+    this.mats.dress(on, a.way, b.way);
     this.mats.cut.uSweep.value.set(0.9403, -0.3403, offset, 1);
 
     // Camera.
@@ -388,7 +513,10 @@ export class Stage {
     // Scenes are composed for 16:9. Other shapes keep the same proportions across the width.
     const shape = portrait ? 1 : Math.min(1.3, aspect / (16 / 9));
     const fit = portrait ? Math.max(1, 0.462 / aspect) : Math.max(1, 1 / shape);
-    const dist = p.dist * (near2 ? 1 : fit);
+    // The high-top needs the camera a step further back.
+    const big = on === 'stomp' && !packing ? 1 : 0;
+    const dist = p.dist * (near2 ? 1 : fit) * (1 + big * 0.3);
+    p.ty += big * 0.42;
     const az = p.az + this.lean[0] * 0.07;
     const el = p.el - this.lean[1] * 0.035;
     const { cam } = this;
@@ -412,11 +540,17 @@ export class Stage {
     }
     this.blob.uShade.value = p.shadow * (1 - p.apart * 0.45) * Math.max(0, 1 - p.y * 0.7);
     this.blob.uSpread.value = 1 + p.y * 0.35;
-    this.cast.opacity = 0.2 * Math.max(p.shadow, p.box);
+    this.cast.opacity = 0.2 * Math.max(p.shadow, p.box > 0.9 ? 1 : 0);
+    this.print.uWalk.value = Math.min(1, Math.max(0, (t - at.stamp - 0.15) / 0.75)) * p.print;
     this.print.uOn.value = ease((t - at.stamp - 0.25) / 0.1) * p.print;
     this.box.visible = p.box > 0.001;
-    // Scrolling away tidies up: the story needs its box back.
-    if (t < at.shut) this.loose = null;
+    if (!packing) this.loose = null;
+    const tall = { shift: 1.12, skid: 0.92, stomp: 1.66, slip: 1.12 }[on];
+    this.box.scale.set(1 + p.squash * 0.5, tall * (1 - p.squash), 1 + p.squash * 0.5);
+    this.tissue.forEach((g, i) => (g.rotation.x = (i ? -1 : 1) * (1 - p.fold) * (i ? 1.75 : 2.75)));
+    this.tape[0].scale.z = Math.max(0.001, Math.min(1, p.tape * 1.6));
+    this.tape[1].scale.y = Math.max(0.001, Math.min(1, p.tape * 2.6 - 1.6));
+    this.tape.forEach((m) => (m.visible = p.tape > 0.01));
     if (this.loose) {
       this.box.quaternion.fromArray(this.loose.q);
       this.box.position.set(0, -this.loose.mid, 0).applyQuaternion(this.box.quaternion).add(new Vector3(...this.loose.p));
@@ -425,29 +559,42 @@ export class Stage {
       this.box.position.set(0, (1 - p.box) * -4.5, 0);
     }
     this.lid.rotation.x = -(1 - ease(p.lid)) * 1.95;
-    this.shoe.visible = p.lid < 0.995;
+    this.shoe.visible = !packing || (input.pack! > 0.6 && p.fold < 0.96);
+    if (packing) this.nameBox(on);
 
     this.shoe.updateMatrixWorld(true);
 
     // Type and construction lines.
     const w = p.ww * Math.min(1, shape);
-    u.tWord.value = this.word(wordAt(t, this.sweep ? this.sweep.to : this.worn));
+    u.tWord.value = this.word(wordAt(t, this.worn.model, this.worn.way));
     u.uWord.value.set(p.wx, p.wy, w, p.word * (t < at.apart ? 1 : ease((t - at.colors - 0.3) * 4)));
     u.uDraw.value = draw < 1 ? 1 - Math.pow(1 - draw, 1.6) : 1;
     u.uGuideInk.value = p.guides * (k > 0 && k < 1 ? 1 : a.mode ? 0 : 1);
     this.project();
 
-    const sig = [t, draw, offset, this.spin, this.lean[0].toFixed(4), this.lean[1].toFixed(4), this.worn, this.peel.toFixed(4), this.w, this.h, this.dpr].join();
+    // Small signs of life: the pencil line trembles, the wallpaper moves. Only the last pass redraws for these.
+    const alive = !input.steady && !input.still;
+    if (alive) this.clock += dt;
+    const boil = alive && (a.mode !== 1 || b.mode !== 1) ? Math.floor(this.clock * 7) % 4 : 0;
+    const moving = alive && [a, b].some((l) => l.pat);
+    u.uSeed.value = boil * 13.7;
+    u.uTime.value = moving ? this.clock : 0;
+    u.uSpeed.value = this.speed;
+
+    const scene = [t, draw, offset, this.spin, this.hop, this.lean[0].toFixed(4), this.lean[1].toFixed(4), on, this.worn.model, this.worn.way, this.peel.toFixed(4), this.w, this.h, this.dpr, input.pack].join();
+    const sig = [scene, boil, moving ? this.clock : 0, this.speed].join();
     if (sig === this.last) return false;
+    const fresh = this.last === '' || scene !== this.lastScene;
     this.last = sig;
+    this.lastScene = scene;
 
     const visA = offset > -reach - 0.1;
     const visB = offset < reach + 0.1;
     const real = (visA && a.mode === 1) || (visB && b.mode === 1);
-    const ink = (visA && a.mode === 0) || (visB && b.mode === 0);
+    const ink = (visA && a.mode !== 1) || (visB && b.mode !== 1);
     const { gl } = this;
-    if (real) {
-      const shadow = [p.y, p.roll, p.pitch, this.spin.toFixed(3), p.apart, p.box, p.lid].join();
+    if (real && fresh) {
+      const shadow = [on, p.y, p.roll, p.pitch, (this.spin + p.turn).toFixed(3), p.apart, p.box, p.lid, p.fold, p.squash].join();
       if (shadow !== this.lastShadow) {
         gl.shadowMap.needsUpdate = true;
         this.lastShadow = shadow;
@@ -456,7 +603,7 @@ export class Stage {
       gl.clear();
       gl.render(this.scene, cam);
     }
-    if (ink) {
+    if (ink && fresh) {
       gl.setRenderTarget(this.inkRT);
       gl.clear();
       gl.render(this.inkScene, cam);
@@ -464,6 +611,7 @@ export class Stage {
     u.tReal.value = this.realRT.texture;
     u.tInk.value = this.inkRT.textures[0];
     u.tData.value = this.inkRT.textures[1];
+    u.tFlat.value = this.inkRT.textures[2];
     gl.setRenderTarget(null);
     gl.render(this.postScene, this.postCam);
     return true;
@@ -492,16 +640,83 @@ export class Stage {
   }
 
   /** Draws every kind of frame once behind the loader, so nothing stutters on first sight. */
-  warm() {
+  async warm() {
     const keep = this.input.t;
-    for (const w of ['OFFSTEP', 'IGNITE', 'VOLT', 'ULTRA']) this.gl.initTexture(this.word(w));
-    for (const t of [at.cut + 0.6, at.apartHold + 0.2, at.mesh, at.tpu, at.soleHold, at.colors - 0.2, at.colorsHold + 0.3, at.boxHold + 0.2, at.end]) {
+    // One step at a time, so the opening keeps marching while this happens behind it.
+    const breathe = () => new Promise((r) => setTimeout(r, 30));
+    this.show('shift');
+    // Every shader is handed to the graphics driver at once, and it works on them in the background.
+    const { gl } = this;
+    const jobs: Promise<unknown>[] = [];
+    for (const [target, scene, cam] of [[this.realRT, this.scene, this.cam], [this.inkRT, this.inkScene, this.cam], [null, this.postScene, this.postCam]] as const) {
+      gl.setRenderTarget(target);
+      jobs.push(gl.compileAsync(scene, cam));
+      gl.setRenderTarget(null);
+      await breathe();
+    }
+    await Promise.all(jobs).catch(() => {});
+    for (const w of ['OFFSTEP', 'IGNITE', 'FLAT']) {
+      this.gl.initTexture(this.word(w));
+      await breathe();
+    }
+    for (const t of [at.cut + 0.6, at.apartHold + 0.2, at.mesh, at.tpu, at.soleHold, at.colors - 0.2, at.colorsHold + 0.3, at.print + 0.4, at.end]) {
       this.input.t = t;
       this.last = '';
       this.frame(0);
+      await breathe();
     }
+    this.input.pack = 2.4;
+    this.last = '';
+    this.frame(0);
+    this.input.pack = null;
     this.input.t = keep;
     this.last = '';
+  }
+
+  /** The outsole's print as white on nothing. For tools/stills.mjs. */
+  footprint() {
+    const { width: w, height: h } = this.printRT;
+    const px = new Uint8Array(w * h * 4);
+    this.gl.readRenderTargetPixels(this.printRT, 0, 0, w, h, px);
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const g = c.getContext('2d')!;
+    const d = g.createImageData(w, h);
+    for (let i = 0; i < w * h; i++) d.data.set([255, 255, 255, px[i * 4]], i * 4);
+    g.putImageData(d, 0, 0);
+    return c.toDataURL('image/webp', 0.9);
+  }
+
+  /** Cuts the current shoe out as a printed sticker. For tools/stills.mjs. */
+  sticker(model: ModelId, way: ColorwayId, pose: Partial<Pose>, seed: number) {
+    const u = this.post.uniforms;
+    const p = { ...poseAt(0, false), ...pose };
+    this.input.t = 0;
+    this.last = '';
+    this.frame(0);
+    this.show(model);
+    this.mats.dress(model, way);
+    const q = new Quaternion().setFromEuler(new Euler(p.roll, p.turn, p.pitch, 'YZX'));
+    const pivot = new Vector3(0, 0.62, 0);
+    this.inkShoe.quaternion.copy(q);
+    this.inkShoe.position.copy(pivot).sub(pivot.clone().applyQuaternion(q));
+    this.cam.clearViewOffset();
+    this.cam.position.set(p.tx + Math.sin(p.az) * Math.cos(p.el) * p.dist, p.ty + Math.sin(p.el) * p.dist, Math.cos(p.az) * Math.cos(p.el) * p.dist);
+    this.cam.lookAt(p.tx, p.ty, 0);
+    this.cam.updateMatrixWorld();
+    const { gl } = this;
+    gl.setRenderTarget(this.inkRT);
+    gl.clear();
+    gl.render(this.inkScene, this.cam);
+    const post = (this.cutter ??= makeComposite(true));
+    Object.assign(post.uniforms, u);
+    (this.postScene.children[0] as Mesh).material = post;
+    u.uSeed.value = seed;
+    gl.setRenderTarget(null);
+    gl.clear();
+    gl.render(this.postScene, this.postCam);
+    (this.postScene.children[0] as Mesh).material = this.post;
   }
 
   redraw() {

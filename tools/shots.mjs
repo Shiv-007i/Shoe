@@ -1,5 +1,5 @@
 // Photographs moments of the story into one contact sheet.
-// node tools/shots.mjs out.jpg 1440x810 0 1.1 "12.4,03" "14.2,02,.5"      (time in screens, colorway, slash)
+// node tools/shots.mjs out.jpg 1440x810 0 1.1 "12.4,skid,03" "14.2,shift,02,.5" p2.6,stomp      (time in screens or p + packing seconds, shoe, colorway, slash)
 import { chromium } from '@playwright/test';
 
 const [out, size, ...shots] = process.argv.slice(2);
@@ -12,12 +12,12 @@ await page.goto(process.env.RIG ?? 'http://localhost:5188/rig.html');
 await page.evaluate(() => window.ready);
 const urls = [];
 for (const s of shots) {
-  const [t, way = '01', peel = '0'] = s.split(',');
+  const [t, model = 'shift', way = '01', peel = '0'] = s.split(',');
   urls.push(
-    await page.evaluate(([a, b, c]) => {
-      window.shot(a, b, +c);
+    await page.evaluate(async ([a, b, c, d]) => {
+      await window.shot(a, b, c, +d);
       return document.querySelector('canvas').toDataURL('image/jpeg', 0.92);
-    }, [t, way, peel]),
+    }, [t, model, way, peel]),
   );
 }
 const cols = Math.min(shots.length, width < height ? 5 : 2);

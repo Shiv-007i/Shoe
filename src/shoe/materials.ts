@@ -1,23 +1,6 @@
 import { Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshPhysicalMaterial, RepeatWrapping, Vector2, Vector4 } from 'three';
 
-export type ColorwayId = '01' | '02' | '03';
-type Palette = Record<string, string>;
-
-const black: Palette = {
-  knit: '#1b1c1f', suede: '#292a2e', synthetic: '#6a6d72', accent: '#ff3d0a', tpu: '#b4f000', foam: '#c9c5bc', foamTone: '#5f6165',
-  rubber: '#242427', rubberTone: '#b4f000', lace: '#111113', lining: '#17181a', tongue: '#202125', webbing: '#151517', thread: '#8d8f94',
-  eyelet: '#8f9298', insole: '#ff4f12',
-};
-export const palettes: Record<ColorwayId, Palette> = {
-  '01': black,
-  '02': {
-    ...black, knit: '#e6e5df', suede: '#c9cac6', synthetic: '#34373b', accent: '#a6e000', foam: '#dcdad3', foamTone: '#9c9d9c', lace: '#f1f0ea',
-    lining: '#d8d8d2', tongue: '#deddd7', webbing: '#a6e000', thread: '#ffffff', insole: '#a6e000',
-  },
-  '03': {
-    ...black, accent: '#6a35ff', tpu: '#a98cff', rubberTone: '#6a35ff', synthetic: '#54555e', insole: '#6a35ff', webbing: '#6a35ff', foam: '#c2c0c6',
-  },
-};
+import { ColorwayId, ModelId, wayOf } from '../models';
 
 /** Tileable heights turned into a normal map with a cavity term in alpha. */
 function weave(size: number, height: (u: number, v: number) => number, strength: number) {
@@ -46,10 +29,12 @@ function weave(size: number, height: (u: number, v: number) => number, strength:
   return t;
 }
 
-const rnd = (x: number, y: number) => {
-  const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+// A fixed table of chance: looking a number up is far quicker than working one out.
+const CHANCE = Float32Array.from({ length: 4096 }, (_, i) => {
+  const s = Math.sin(i * 12.9898 + 4.1) * 43758.5453;
   return s - Math.floor(s);
-};
+});
+const rnd = (x: number, y: number) => CHANCE[(x * 739 + y * 1931 + ((x * y) << 2)) & 4095];
 const noise = (u: number, v: number, f: number) => {
   const x = u * f;
   const y = v * f;
@@ -88,7 +73,9 @@ export interface CutUniforms {
 export interface ShoeMaterials {
   get(name: string): MeshPhysicalMaterial;
   /** `a` is worn on the near side of the sweep line, `b` on the far side. */
-  dress(a: ColorwayId, b?: ColorwayId): void;
+  dress(model: ModelId, a: ColorwayId, b?: ColorwayId): void;
+  /** The part's plain colours, for the flat print. */
+  flat(name: string): { uColA: { value: Color }; uColB: { value: Color }; uToneA: { value: Color }; uToneB: { value: Color }; uToned: { value: number } };
   cut: CutUniforms;
 }
 
@@ -106,6 +93,7 @@ export function makeMaterials(lite = false): ShoeMaterials {
   type Look = { map?: keyof typeof maps; tile?: number; bump?: number; cavity?: number; rough: number; sheen?: number; coat?: number; glow?: number; tone?: string };
   const looks: Record<string, Look> = {
     knit: { map: 'knit', tile: 5.6, bump: 1.1, cavity: 0.85, rough: 0.82, sheen: 0.35 },
+    canvas: { map: 'cloth', tile: 4.6, bump: 1, cavity: 0.5, rough: 0.9, sheen: 0.4 },
     suede: { map: 'nap', tile: 3.2, bump: 0.55, cavity: 0.35, rough: 0.96, sheen: 1 },
     accent: { map: 'nap', tile: 3.2, bump: 0.5, cavity: 0.4, rough: 0.92, sheen: 0.7 },
     synthetic: { map: 'grain', tile: 2.4, bump: 0.35, cavity: 0.2, rough: 0.42, coat: 0.15 },
@@ -167,14 +155,21 @@ export function makeMaterials(lite = false): ShoeMaterials {
   return {
     cut,
     get: (name) => made.get(name)!.m,
-    dress(a, b = a) {
+    flat(name) {
+      const { m, u, tone } = made.get(name)!;
+      return { uColA: { value: m.color }, uColB: u.uB, uToneA: u.uToneA, uToneB: u.uToneB, uToned: { value: tone ? 1 : 0 } };
+    },
+    dress(model, a, b = a) {
+      const near = wayOf(model, a).palette;
+      const far = wayOf(model, b).palette;
       for (const [name, { m, u, tone }] of made) {
-        m.color.set(palettes[a][name]);
-        u.uB.value.set(palettes[b][name]);
-        if (m.sheen) m.sheenColor.set(palettes[a][name]).lerp(new Color('#ffffff'), 0.08);
+        if (!near[name]) continue;
+        m.color.set(near[name]);
+        u.uB.value.set(far[name]);
+        if (m.sheen) m.sheenColor.set(near[name]).lerp(new Color('#ffffff'), 0.08);
         if (tone) {
-          u.uToneA.value.set(palettes[a][tone]);
-          u.uToneB.value.set(palettes[b][tone]);
+          u.uToneA.value.set(near[tone]);
+          u.uToneB.value.set(far[tone]);
         }
       }
     },

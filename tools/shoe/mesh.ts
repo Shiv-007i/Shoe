@@ -1,5 +1,5 @@
 import { P2, V3, add, clamp, cross, dot, lerp3, mix, norm, sub } from './math';
-import { N3, P, T, girths, nu, nv } from './last';
+import type { Last } from './last';
 
 /** Growable mesh. `tone` is a free 0..1 channel the materials use for two-tone parts. */
 export class Mesh {
@@ -30,7 +30,7 @@ interface PatchOptions {
   back?: number;
 }
 
-const field = (region: Region) =>
+const field = ({ T, P, girths, nv }: Last, region: Region) =>
   T.map((t, i) =>
     P[i].map((_, j) => {
       const G = girths[i] / 2;
@@ -43,8 +43,9 @@ const field = (region: Region) =>
  * Cuts a panel out of the last's surface: walk the grid, clip each cell to the region,
  * lift it off the surface with a rounded edge, then add the cut wall around it.
  */
-export function patch(m: Mesh, region: Region, { lift, thick, bevel = 0.03, back }: PatchOptions) {
-  const D = field(region);
+export function patch(m: Mesh, last: Last, region: Region, { lift, thick, bevel = 0.03, back }: PatchOptions) {
+  const { T, P, N3, girths, nu, nv } = last;
+  const D = field(last, region);
   const cache = new Map<string, { top: number; under: number; p: V3; n: V3 }>();
   const make = (key: string, p: V3, n: V3, d: number, uv: P2) => {
     let e = cache.get(key);
@@ -113,9 +114,10 @@ export function patch(m: Mesh, region: Region, { lift, thick, bevel = 0.03, back
 }
 
 /** A row of thread following the inside edge of a panel. */
-export function stitch(m: Mesh, region: Region, inset: number, height: number, keep: Region = () => 1) {
-  const D = field((t, g, G, s) => region(t, g, G, s) - inset);
-  const K = field(keep);
+export function stitch(m: Mesh, last: Last, region: Region, inset: number, height: number, keep: Region = () => 1) {
+  const { P, N3, nu, nv } = last;
+  const D = field(last, (t, g, G, s) => region(t, g, G, s) - inset);
+  const K = field(last, keep);
   const segs: { a: V3; b: V3; n: V3; ka: string; kb: string }[] = [];
   const crossing = (i0: number, j0: number, i1: number, j1: number) => {
     const k = D[i0][j0] / (D[i0][j0] - D[i1][j1]);

@@ -6,13 +6,16 @@ import { at } from './stage/story';
 export const film = {
   t: 0,
   peel: 0.3,
+  /** Seconds into the packing scene, or null. */
+  pack: null as number | null,
   stage: null as Stage | null,
   lenis: null as Lenis | null,
   listeners: new Set<(t: number) => void>(),
-  length: () => document.documentElement.scrollHeight - innerHeight,
+  /** Height of one screen of film. The film ends where the flat shop begins. */
+  screen: () => (document.querySelector('main')?.offsetHeight ?? innerHeight) / (at.end + 1),
+  y: (t: number) => t * film.screen(),
   to(t: number) {
-    const y = (t / at.end) * film.length();
-    if (film.lenis) film.lenis.scrollTo(y, { immediate: true, force: true });
-    else scrollTo(0, y);
+    if (film.lenis) film.lenis.scrollTo(film.y(t), { immediate: true, force: true });
+    else scrollTo(0, film.y(t));
   },
 };

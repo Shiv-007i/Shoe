@@ -1,4 +1,5 @@
 // Screenshots of the real page at moments of the story: node tools/pages.mjs out.jpg 1440x810 0 1.1 14.2
+// Shots are times in the film, or s0..s6 for screens into the flat shop, or i0.9 for seconds into the opening.
 // FLAT=1 shows the reduced-motion version (times are then ignored: give scene ids).
 import { chromium } from '@playwright/test';
 
@@ -10,15 +11,23 @@ const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: ph
 const page = await ctx.newPage();
 page.on('console', (m) => ['error', 'warning'].includes(m.type()) && console.log(m.type(), m.text().slice(0, 900)));
 page.on('pageerror', (e) => console.log('pageerror', e.message));
-await page.goto(process.env.URL ?? 'http://localhost:5188/');
+const url = process.env.URL ?? 'http://localhost:5188/';
+const intro = shots.filter((s) => s.startsWith('i'));
+await page.goto(url + (intro.length || process.env.LIVE ? '' : '?steady'));
+const imgs = [];
+const t0 = Date.now();
+for (const s of intro) {
+  await page.waitForTimeout(Math.max(0, +s.slice(1) * 1000 - (Date.now() - t0)));
+  imgs.push((await page.screenshot({ type: 'jpeg', quality: 90 })).toString('base64'));
+}
 await page.waitForSelector('.loader.gone', { state: 'attached', timeout: 25000 });
 await page.waitForTimeout(shots[0] === '0' ? 2600 : 600);
-const imgs = [];
-for (const s of shots) {
+for (const s of shots.filter((s) => !s.startsWith('i'))) {
   await page.evaluate((v) => {
     const el = document.getElementById(v);
     if (el) return el.scrollIntoView();
-    scrollTo(0, (+v / 17) * (document.documentElement.scrollHeight - innerHeight));
+    if (v[0] === 's') return scrollTo(0, document.getElementById('shop').offsetTop + +v.slice(1) * innerHeight);
+    scrollTo(0, (+v / 17.1) * document.querySelector('main').offsetHeight);
   }, s);
   await page.waitForTimeout(1000);
   imgs.push((await page.screenshot({ type: 'jpeg', quality: 90 })).toString('base64'));
