@@ -3,7 +3,7 @@ import { chromium } from '@playwright/test';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 
 const only = process.argv[2];
-const scenes = { draw: 0, cut: 1.1, real: 2.2, apart: 4, close: 7.05, sole: 11.2, print: 16, box: 'p4' };
+const scenes = { draw: 0, cut: 1.1, real: 2.2, apart: 4, close: 7.05, sole: 11.2, print: 25.5, box: 'p4' };
 const save = (name, url) => writeFileSync(`public/stills/${name}.webp`, Buffer.from(url.split(',')[1], 'base64'));
 if (!only) rmSync('public/stills', { recursive: true, force: true });
 mkdirSync('public/stills', { recursive: true });
@@ -44,6 +44,6 @@ const stickers = async (model) => {
       return d.toDataURL('image/webp', 0.8);
     }, [model, way]));
 };
-await Promise.all([!only && film(), ...['shift', 'skid', 'stomp', 'slip', 'spring', 'scout', 'spike', 'siesta'].filter((m) => !only || m === only).map(stickers)]);
+await Promise.all([!only && film(), ...['shift', 'skid', 'stomp', 'slip', 'snap', 'scout', 'spike', 'siesta'].filter((m) => !only || m === only).map(stickers)]);
 await browser.close();
 console.log('printed');

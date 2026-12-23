@@ -36,6 +36,7 @@ No Blender, no downloaded models, no photos. Everything is code.
 | `src/stage/story.ts` | The whole story in one table: scene times, camera, slashes, every shoe's signature move, and the packing scene |
 | `src/Lineup.tsx`, `src/shop/Reel.tsx` | One chapter per shoe, and the strip for trying them all on |
 | `src/route.ts` | The two pages (`#/` and `#/shop`), so Back, Forward and shared links work |
+| `src/shop/Mood.tsx` | "Today I am…": pick a mood, and the page turns into the shoe that fits |
 | `src/Intro.tsx` | The opening, which is also the loader. It marches in time until the shoe is ready. Long on the first visit, short after that. |
 | `src/Bubble.ts` | The drop of ink that opens the shop and drains back into its button |
 | `src/shop/Shop.tsx`, `Art.tsx` | The flat shop: one living poster per shoe |

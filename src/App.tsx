@@ -195,11 +195,11 @@ export function App() {
         </button>
         <nav aria-label="Main">
           <button aria-current={!inShop} onClick={explore}>
-            Explore <sup aria-hidden="true">3D</sup>
+            Explore
           </button>
           <button className="nav-far" onClick={() => toFilm('buy', at.buyHold + 0.25)}>Try one on</button>
           <button className="to-shop" ref={shopButton} aria-current={inShop} onClick={() => toShop()}>
-            <i aria-hidden="true" /> Shop <sup aria-hidden="true">2D</sup>
+            <i aria-hidden="true" /> Shop
           </button>
           <button className="bag-button" onClick={() => set({ panel: 'bag' })} aria-label={`Bag, ${n} ${n === 1 ? 'pair' : 'pairs'}`}>
             Bag <b key={n}>{n}</b>

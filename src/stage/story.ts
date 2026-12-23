@@ -24,7 +24,7 @@ export const at = {
 } as const;
 
 /** After SHIFT-01's story, every other shoe gets a chapter: a cut, then time to show off. */
-export const LINEUP: ModelId[] = ['skid', 'stomp', 'slip', 'spring', 'scout', 'spike', 'siesta'];
+export const LINEUP: ModelId[] = ['skid', 'stomp', 'slip', 'snap', 'scout', 'spike', 'siesta'];
 export const CHAPTER = (at.buy - at.line) / LINEUP.length;
 export const CUT = 0.62;
 export const chapterAt = (i: number) => at.line + i * CHAPTER;
@@ -48,7 +48,7 @@ const INK = '#141416';
 /** The floor of the flat shop. The last slash, the bubble and the shop all share it. */
 export const SHOP = '#ffcf1f';
 /** Each shoe moves the wallpaper its own way: bars, checker, burst, waves. */
-export const PATTERN: Record<ModelId, number> = { shift: 1, skid: 2, stomp: 3, slip: 4, spring: 5, scout: 6, spike: 7, siesta: 8 };
+export const PATTERN: Record<ModelId, number> = { shift: 1, skid: 2, stomp: 3, slip: 4, snap: 5, scout: 6, spike: 7, siesta: 8 };
 export const worldOf = (model: ModelId, way: ColorwayId) => {
   const w = wayOf(model, way);
   return { world: w.world, type: w.type, pat: [PATTERN[model], 0.42] as [number, number], ink: w.inks[1] };
@@ -226,11 +226,12 @@ const MOVES: Record<ModelId, (s: number) => Partial<Move>> = {
   },
   // Floats.
   slip: (s) => ({ y: 0.34 + 0.16 * Math.sin((s * TAU) / 3.4), roll: 0.13 * Math.sin((s * TAU) / 4.3), pitch: 0.11 * Math.sin((s * TAU) / 3.4 + 0.9), turn: 0.16 * Math.sin((s * TAU) / 6) }),
-  // Bounces, and enjoys it.
-  spring: (s) => {
-    const u = (s % 1.05) / 1.05;
-    const h = Math.max(0, (u - 0.24) / 0.76);
-    return { y: 1.05 * hop(h), pitch: 0.12 * Math.sin((s * TAU) / 2.1), squash: u < 0.24 ? 0.2 * Math.sin((u / 0.24) * Math.PI) : -0.07 * hop(h) * Math.abs(1 - 2 * h) * 2 };
+  // Rears up, lunges, and snaps twice.
+  snap: (s) => {
+    const u = s % 2.3;
+    const up = ease(u / 0.7) * (1 - Math.min(1, Math.max(0, (u - 0.85) / 0.14)) ** 2);
+    const again = hop(Math.min(1, Math.max(0, (u - 1.15) / 0.3)));
+    return { pitch: -0.5 * up - 0.26 * again, y: 0.34 * up + 0.12 * again, turn: 0.22 * up - 0.1 * again, squash: settle(u - 0.99, 0.14) + settle(u - 1.45, 0.09) };
   },
   // Climbs: toe up, one careful step after another.
   scout: (s) => {

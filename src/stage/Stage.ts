@@ -465,7 +465,7 @@ export class Stage {
     const aspect = this.w / this.h;
     const near = p.dist < 4;
     const fit = portrait ? Math.max(1, 0.462 / aspect) : Math.max(1, 1 / shape);
-    const tall = packing ? 0 : ({ stomp: 0.3, scout: 0.16, spring: 0.1 } as Partial<Record<ModelId, number>>)[model] ?? 0;
+    const tall = packing ? 0 : ({ stomp: 0.3, scout: 0.16, snap: 0.1 } as Partial<Record<ModelId, number>>)[model] ?? 0;
     const dist = p.dist * (near ? 1 : fit) * (1 + tall);
     const az = p.az + this.lean[0] * 0.07;
     const el = p.el - this.lean[1] * 0.035;
@@ -562,7 +562,7 @@ export class Stage {
     this.print.uWalk.value = Math.min(1, Math.max(0, (t - at.stamp - 0.15) / 0.75)) * p.print;
     this.box.visible = p.box > 0.001;
     if (!packing) this.loose = null;
-    const tall = { shift: 1.12, skid: 0.92, stomp: 1.66, slip: 1.12, spring: 1.24, scout: 1.4, spike: 1.12, siesta: 0.86 }[main.model];
+    const tall = { shift: 1.12, skid: 0.92, stomp: 1.66, slip: 1.12, snap: 1.2, scout: 1.4, spike: 1.12, siesta: 0.86 }[main.model];
     this.box.scale.set(1 + p.squash * 0.5, tall * (1 - p.squash), 1 + p.squash * 0.5);
     this.tissue.forEach((g, i) => (g.rotation.x = (i ? -1 : 1) * (1 - p.fold) * (i ? 1.75 : 2.75)));
     this.tape[0].scale.z = Math.max(0.001, Math.min(1, p.tape * 1.6));

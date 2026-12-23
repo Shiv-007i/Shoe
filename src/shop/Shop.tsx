@@ -3,6 +3,7 @@ import { film } from '../clock';
 import { ColorwayId, MODELS, Model } from '../models';
 import { set, setWay, useStore } from '../store';
 import { Rail } from '../Rail';
+import { Mood } from './Mood';
 import { Art } from './Art';
 import { Buy } from './Buy';
 import { Sticker } from './Sticker';
@@ -98,11 +99,12 @@ export function Shop({ flat, see, back }: { flat: boolean; see: () => void; back
     if (film.lenis) film.lenis.scrollTo(y, { immediate: true, force: true });
     else scrollTo(0, y);
   };
-  const goto = (i: number) => {
-    const y = wall.current!.getBoundingClientRect().top + scrollY + i * wall.current!.firstElementChild!.clientHeight;
+  const glide = (el: HTMLElement, down = 0) => {
+    const y = el.getBoundingClientRect().top + scrollY + down;
     if (film.lenis) film.lenis.scrollTo(y, { duration: 1 });
     else scrollTo(0, y);
   };
+  const goto = (i: number) => glide(wall.current!, i * wall.current!.firstElementChild!.clientHeight);
   return (
     <div className="shop" id="shop">
       <header className="shop-top" ref={top}>
@@ -118,12 +120,8 @@ export function Shop({ flat, see, back }: { flat: boolean; see: () => void; back
         </h2>
         <div className="mood">
           <p className="hand">They have carried you everywhere. Say thank you.</p>
-          <h3>Today I am</h3>
-          <ul>
-            {MODELS.map((m, i) => (
-              <li key={m.id}><button style={{ '--world': m.ways[0].world, '--type': m.ways[0].type } as React.CSSProperties} onClick={() => goto(i)}>{m.mood}</button></li>
-            ))}
-          </ul>
+          <button className="button dark" onClick={() => glide(document.getElementById('today')!)}>Which pair am I?</button>
+          <Sticker model="snap" way={ways.snap} />
         </div>
         <ul className="shelf" tabIndex={0} aria-label="All eight shoes">
           {MODELS.map((m, i) => (
@@ -137,6 +135,7 @@ export function Shop({ flat, see, back }: { flat: boolean; see: () => void; back
           ))}
         </ul>
       </header>
+      <Mood flat={flat} take={goto} />
       <div className="ribbon" aria-hidden="true">
         <p>{'EIGHT SHOES / TWO FEET / NO EXCUSES / '.repeat(8)}</p>
       </div>

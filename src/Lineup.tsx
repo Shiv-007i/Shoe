@@ -15,6 +15,17 @@ interface Props {
   toShop: (shoe?: ModelId) => void;
 }
 
+/** The two ways out of any shoe's scene: get it, or try it on. */
+export function Sell({ id, toFilm, toShop }: { id: ModelId } & Omit<Props, 'flat'>) {
+  const m = modelOf(id);
+  return (
+    <div className="buttons">
+      <button className="button hot" onClick={() => toShop(id)} aria-label={`Get ${m.code} for ${rupees(m.price)}`}>Get them, {rupees(m.price)}</button>
+      <button className="button" onClick={() => (set({ model: id }), toFilm('buy', at.buyHold + 0.25))} aria-label={`Try on ${m.code}`}>Try them on</button>
+    </div>
+  );
+}
+
 /** One chapter per shoe. The stage performs; this is the card that asks for the sale. */
 export function Lineup({ flat, toFilm, toShop }: Props) {
   const { ways } = useStore();
@@ -33,10 +44,7 @@ export function Lineup({ flat, toFilm, toShop }: Props) {
             <Ways name={`show-${id}`} model={id} way={ways[id]} onPick={(way) => setWay(id, way)} />
             <p aria-live="polite"><b>{w.name}</b><br />{w.look}</p>
           </div>
-          <div className="buttons">
-            <button className="button hot" onClick={() => toShop(id)} aria-label={`Get ${m.code} for ${rupees(m.price)}`}>Get them, {rupees(m.price)}</button>
-            <button className="button" onClick={() => (set({ model: id }), toFilm('buy', at.buyHold + 0.25))} aria-label={`Try on ${m.code}`}>Try them on</button>
-          </div>
+          <Sell id={id} toFilm={toFilm} toShop={toShop} />
         </div>
       </Scene>
     );

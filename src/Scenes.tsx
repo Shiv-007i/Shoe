@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { film } from './clock';
-import { Lineup } from './Lineup';
+import { Lineup, Sell } from './Lineup';
 import { ModelId } from './models';
 import { Reel } from './shop/Reel';
 import { Product } from './shop/Product';
@@ -50,7 +50,7 @@ export function Scene({ id, from, to, on = from, off = to, flat, still, classNam
 const MATERIALS = [
   { t: at.mesh, name: 'Mesh', note: 'the part that breathes', text: 'Open cells over the toes, where a foot runs hot. The gaps close up where the shoe has to hold on.' },
   { t: at.suede, name: 'Suede', note: 'the part you will stroke', text: 'The loud panel. Soft enough to change shade when you run a thumb across it, stitched down on both edges.' },
-  { t: at.foam, name: 'Foam', note: 'the part you stand on', text: 'Carved, not poured flat. Two windows go straight through the heel, so you can see daylight under your foot.' },
+  { t: at.foam, name: 'Foam', note: 'the part you stand on', text: 'Carved, not poured flat. Two windows in the heel show off the lime cushion that catches you when you land.' },
   { t: at.tpu, name: 'TPU', note: 'the part that gives it away', text: 'One lime blade ties the sole to the upper. It is the only thing on the shoe that shines.' },
 ];
 
@@ -175,6 +175,7 @@ export function Scenes({ flat, toFilm, toShop }: { flat: boolean; toFilm: (id: s
         <div className="shout">
           <h2 tabIndex={-1}><span>Move</span> <span>different.</span></h2>
           <p>Everybody has a rhythm. This is for the people who land half a beat after it, and look better for it.</p>
+          <Sell id="shift" toFilm={toFilm} toShop={toShop} />
         </div>
       </Scene>
 
@@ -194,6 +195,7 @@ export function Scenes({ flat, toFilm, toShop }: { flat: boolean; toFilm: (id: s
         <div className="side">
           <h2 tabIndex={-1}>Leaves a&nbsp;mark.</h2>
           <p>Every lug is a different shape, so no two steps look the same from behind. Good. Let them follow.</p>
+          <Sell id="shift" toFilm={toFilm} toShop={toShop} />
         </div>
       </Scene>
 

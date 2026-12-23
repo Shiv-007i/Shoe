@@ -16,7 +16,7 @@ export interface KitSpec extends LastSpec {
 }
 
 /** The brand's bolt, caught mid-stride. */
-const bolt = poly([[-1, -0.62], [0.12, -0.12], [0.3, -0.75], [0.46, 0.02], [1.05, 0.2], [0.42, 0.24], [0.1, 0.9], [0.02, 0.2], [-0.5, 0.14], [-0.12, 0.02]]);
+export const bolt = poly([[-1, -0.62], [0.12, -0.12], [0.3, -0.75], [0.46, 0.02], [1.05, 0.2], [0.42, 0.24], [0.1, 0.9], [0.02, 0.2], [-0.5, 0.14], [-0.12, 0.02]]);
 export const tOfX = (x: number) => clamp((1.5 - x) / 3, 0, 1);
 
 /** Angular cells for lugs: distance to the nearest gap, and a number for each cell. */

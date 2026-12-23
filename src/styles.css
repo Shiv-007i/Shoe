@@ -197,7 +197,6 @@ nav button:hover { background: var(--hot); color: var(--ink); }
 .to-shop:hover i { scale: 1.5; }
 .in-shop .to-shop i { scale: 0; }
 .in-shop .logo { background: #fbf4e6; padding: 0 12px 0 8px; transform: skewX(-12deg); }
-nav sup { font-size: 11px; font-weight: 700; vertical-align: 5px; opacity: 0.75; }
 nav [aria-current='true'] { box-shadow: inset 0 -4px 0 var(--hot); }
 
 /* ------------------------------------------------ stickers */
@@ -346,21 +345,45 @@ nav [aria-current='true'] { box-shadow: inset 0 -4px 0 var(--hot); }
 .mood { position: absolute !important; right: var(--pad); top: 104px; width: min(33vw, 500px); display: grid; gap: 12px; opacity: 0; translate: 50px 0; }
 .built .mood { opacity: 1; translate: 0 0; transition: opacity 0.4s 0.6s, translate 0.8s 0.6s var(--land); }
 .mood .hand { font-size: clamp(24px, 2.2vw, 38px); line-height: 0.98; rotate: -2deg; margin-bottom: 8px; }
-.mood h3 { font: var(--display); font-stretch: 130%; font-size: clamp(20px, 1.9vw, 32px); letter-spacing: -0.03em; }
-.mood ul { display: flex; flex-wrap: wrap; gap: 8px; }
-.mood button { min-height: 44px; padding: 0 16px; background: var(--world); color: var(--type); font-weight: 700; transform: skewX(-12deg); box-shadow: 4px 4px 0 var(--ink); transition: translate 0.25s var(--land), box-shadow 0.25s; }
-.mood button:hover { translate: 4px 4px; box-shadow: 0 0 0 var(--ink); }
+.mood .button { justify-self: start; }
+.mood .sticker { width: min(31vw, 50svh); justify-self: end; rotate: 7deg; }
+
+/* ------------------------------------------------ today I am */
+.today { position: relative; overflow: hidden; min-height: 100svh; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: center; gap: 3vw; padding: 84px calc(var(--pad) + 46px) 40px var(--pad); transition: color 0.3s; }
+.today > .ink-drop { position: absolute; }
+.today > :not(.ink-drop) { position: relative; z-index: 1; }
+.today-list { display: grid; justify-items: start; }
+.today-list h2 { font-size: clamp(28px, 5.4svh, 58px); line-height: 1; rotate: -2deg; margin-bottom: 1svh; }
+.today-list label { position: relative; cursor: pointer; font: var(--display); font-stretch: 135%; font-size: min(7.6svh, 5vw); line-height: 1.12; letter-spacing: -0.045em; white-space: nowrap; }
+.today-list input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.today-list span { display: block; padding: 0 0.3em 0.06em 0; transition: translate 0.45s var(--land), background 0.2s, color 0.2s; }
+.today-list label:hover span { translate: 0.18em 0; }
+.today-list :checked + span { translate: 0.34em 0; padding-left: 0.2em; margin-left: -0.2em; background: var(--ink); color: var(--paper); }
+.today-list :focus-visible + span { outline: 4px solid var(--paper); outline-offset: 2px; }
+.today-list .text-button { margin-top: 1.2svh; }
+.today-pair { display: grid; justify-items: center; }
+.today-pair .sticker { width: min(46vw, 82svh); animation: slap 0.5s var(--land); }
+@keyframes slap { from { transform: translate(18%, -12%) rotate(22deg) scale(1.35); opacity: 0; } }
+.today-card { width: min(400px, 100%); margin-top: -3svh; padding: 18px 24px 22px; display: grid; justify-items: start; gap: 8px; background: var(--paper); color: var(--ink); rotate: 1.4deg; box-shadow: 9px 9px 0 var(--ink); animation: slap-card 0.5s 0.08s var(--land) backwards; }
+@keyframes slap-card { from { transform: translateY(60px) rotate(-5deg); opacity: 0; } }
+.today-card .hand { font-size: 25px; line-height: 1; }
+.today-card h3 { font: var(--display); font-stretch: 125%; font-size: clamp(28px, 2.8vw, 46px); line-height: 1; letter-spacing: -0.03em; }
+.today-card .button { margin-top: 6px; }
+.w-orange .hot { background: var(--ink); color: var(--paper); }
+.w-orange .hot:hover { background: var(--paper); color: var(--ink); }
+.shout .buttons, .side .buttons { width: min(380px, 100%); margin-top: 4px; }
 .flip .ticket { left: auto; right: calc(var(--pad) + 40px); }
 .flip .stage-2d { right: auto; left: 1vw; }
 .flip .shout-2d { right: auto; left: 3vw; top: 38svh; }
 .live .giant { animation: slam-in 0.7s cubic-bezier(0.2, 1.3, 0.4, 1); }
 @keyframes slam-in { from { transform: translateX(-50%) translateY(-60%) rotate(-5deg); } }
-.p-spring .giant { --g: 15.4; } .p-scout .giant { --g: 18.4; } .p-spike .giant { --g: 19.4; } .p-siesta .giant { --g: 16.4; }
-.ring, .bend, .doze, .sway { transform-origin: center; }
-.live .ring, .live .bend { animation: pulse 1.05s cubic-bezier(0.3, 0, 0.4, 1) infinite; }
-@keyframes pulse { 12% { transform: scale(1.09); } 60% { transform: scale(1); } }
-.live.p-spring .stage-2d { animation: boing 1.05s infinite; }
-@keyframes boing { 0%, 100% { transform: translateY(4%) scale(1.07, 0.88); animation-timing-function: cubic-bezier(0.1, 0.7, 0.4, 1); } 12% { transform: translateY(0) scale(0.97, 1.05); animation-timing-function: cubic-bezier(0.1, 0.6, 0.4, 1); } 54% { transform: translateY(-24%) rotate(-5deg); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); } }
+.p-snap .giant { --g: 20.6; } .p-scout .giant { --g: 18.4; } .p-spike .giant { --g: 19.4; } .p-siesta .giant { --g: 16.4; }
+.doze, .sway { transform-origin: 50% 100%; }
+.lurk { transform: translateY(20px); }
+.live .lurk { animation: lurk 4.5s ease-in-out infinite; }
+@keyframes lurk { 0%, 100% { transform: translateY(150px); } 25%, 60% { transform: translateY(0); } 66% { transform: translate(40px, 0); } 80% { transform: translate(40px, 0); } }
+.live.p-snap .stage-2d { transform-origin: 85% 80%; animation: chomp 1.5s infinite; }
+@keyframes chomp { 0%, 66%, 100% { transform: none; } 34% { transform: rotate(15deg) translateY(-4%); animation-timing-function: cubic-bezier(0.8, 0, 1, 0.7); } 42% { transform: rotate(-3deg) scale(1.03, 0.95); } 48% { transform: none; } 56% { transform: rotate(7deg); animation-timing-function: cubic-bezier(0.8, 0, 1, 0.7); } 61% { transform: rotate(-2deg) scale(1.02, 0.97); } }
 .live .pass { animation: pass 9s linear infinite; }
 .live .pass.slow { animation-duration: 20s; }
 .live .pass.quick { animation-duration: 5s; }
@@ -494,8 +517,14 @@ dialog h2 { font: var(--display); font-stretch: 130%; font-size: clamp(32px, 4vw
   .peel { display: none; }
   .mood { position: relative !important; right: auto; top: auto; width: auto; gap: 6px; }
   .mood .hand { font-size: 24px; margin: 0; }
-  .mood ul { gap: 6px; }
-  .mood button { font-size: 14px; padding: 0 11px; min-height: 40px; }
+  .mood .sticker { display: none; }
+  .today { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 70px var(--pad) 22px; align-content: space-between; }
+  .today-list h2 { font-size: 30px; margin-bottom: 2px; }
+  .today-list label { font-size: min(8.4vw, 3.9svh); line-height: 1.16; }
+  .today-list .text-button { margin-top: 0; }
+  .today-pair .sticker { width: min(72vw, 34svh); }
+  .today-card .hand { display: none; }
+  .today-card { margin-top: -14px; padding: 12px 16px 14px; gap: 5px; box-shadow: 6px 6px 0 var(--ink); }
   .shelf li { flex-basis: 40vw; }
   .shop-top h2 { font-size: 18vw; }
   .flip .ticket { left: 12px; right: 20px; }
@@ -541,8 +570,14 @@ dialog h2 { font: var(--display); font-stretch: 130%; font-size: clamp(32px, 4vw
   .qty .text-button { margin-left: 4px; }
   .buttons .button { padding: 0 8px; font-size: 16px; white-space: nowrap; }
 }
+@media (max-width: 760px) and (max-height: 700px) {
+  .today-card .why { display: none; }
+  .today-pair .sticker { width: 31svh; }
+}
 /* Short, wide windows: keep the buying panel inside the frame. */
 @media (min-width: 761px) and (max-height: 640px) {
+  .today { padding-top: 66px; padding-bottom: 16px; }
+  .today-list label { font-size: 7.4svh; }
   .product { gap: 9px; }
   .product h2 { font-size: 38px; }
   .product .small { display: none; }
@@ -561,7 +596,11 @@ dialog h2 { font: var(--display); font-stretch: 130%; font-size: clamp(32px, 4vw
   .ticket { bottom: 8px; padding: 8px 14px 2px; gap: 3px; box-shadow: 6px 6px 0 var(--ink); }
   .ticket h3 { font-size: 22px; }
   .ticket .price { top: 8px; font-size: 17px; }
-  .line-2d, .ticket > .text-button, .row p, .why, .hype > p:not(.hand), .mood h3, .mood ul, .peel { display: none; }
+  .line-2d, .ticket > .text-button, .row p, .why, .hype > p:not(.hand), .today-card .why, .today-card .hand, .mood .sticker, .peel { display: none; }
+  .today { padding-top: 52px; padding-bottom: 4px; }
+  .today-list label { font-size: 6.6svh; }
+  .today-list .text-button { margin-top: 0; }
+  .shout .buttons, .side .buttons { margin-top: 0; }
   .hype { gap: 6px; padding: 10px 16px; bottom: 8px; }
   .scene .hype h2 { font-size: 19px; }
   .reel { bottom: 0; }

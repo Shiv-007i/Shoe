@@ -1,5 +1,5 @@
 /** Everything OFFSTEP sells. The 3D film, the flat shop and the bag all read this one list. */
-export type ModelId = 'shift' | 'skid' | 'stomp' | 'slip' | 'spring' | 'scout' | 'spike' | 'siesta';
+export type ModelId = 'shift' | 'skid' | 'stomp' | 'slip' | 'snap' | 'scout' | 'spike' | 'siesta';
 export type ColorwayId = '01' | '02' | '03';
 export type Palette = Record<string, string>;
 
@@ -48,9 +48,8 @@ const slip: Palette = {
   rubber: '#ff6f59', rubberTone: '#ffe14d', lining: '#086b6b', webbing: '#ff6f59', thread: '#fbf4e6', insole: '#ffe14d',
 };
 
-const spring: Palette = {
-  ...shift, knit: '#ff9ecb', suede: '#fbf4e6', synthetic: '#fbf4e6', accent: '#e8203a', tpu: '#ffd21a', foam: '#f1eadb', foamTone: '#e8203a', rubber: '#e8203a',
-  rubberTone: '#e8203a', lace: '#e8203a', lining: '#e27fb0', tongue: '#ff9ecb', webbing: '#e8203a', thread: '#e8203a', eyelet: '#fbf4e6', insole: '#ffd21a',
+const snap: Palette = {
+  ...shift, synthetic: '#57c91f', suede: '#12633a', accent: '#8f1230', thread: '#fffaf0', foam: '#57c91f', foamTone: '#57c91f', rubber: '#10351f', rubberTone: '#10351f', insole: '#ffcf1f',
 };
 const scout: Palette = {
   ...shift, canvas: '#b98a55', suede: '#6f4526', synthetic: '#3a3b40', accent: '#ff6a1e', foam: '#d8cfae', foamTone: '#3a3b40', rubber: '#232326', rubberTone: '#ff6a1e',
@@ -69,7 +68,7 @@ export const MODELS: Model[] = [
     id: 'shift',
     code: 'SHIFT-01',
     price: 8999,
-    line: 'The runner. Windows in the heel.',
+    line: 'The runner. Lime cushions in the heel.',
     shout: 'Late, but faster.',
     pitch: 'You are going to be late anyway. Look like you meant it.',
     mood: 'running late',
@@ -149,14 +148,14 @@ export const MODELS: Model[] = [
     ],
   },
   {
-    id: 'spring', code: 'SPRING-05', price: 9499, line: 'The bouncer. Ten rubber bellows and some daylight.', shout: 'Mind the ceiling.',
-    pitch: 'Mondays have a floor. These have a comeback.', mood: 'bouncing back',
+    id: 'snap', code: 'SNAP-05', price: 4499, line: 'The clog. Seventeen holes, two eyes and a full set of teeth.', shout: 'Yes, they bite.',
+    pitch: 'You said you would never wear clogs. They heard you.', mood: 'past caring',
     ways: [
-      { id: '01', name: 'Bubblegum', look: 'Pink and red', chip: ['#ff9ecb', '#e8203a'], world: '#19b7f0', type: INK, inks: ['#fbf4e6', '#0b8fc9'], palette: spring },
-      { id: '02', name: 'Lemon', look: 'Yellow and green', chip: ['#ffe14d', '#0fa968'], world: '#ff8fc2', type: INK, inks: ['#fbf4e6', '#ff5a9e'],
-        palette: { ...spring, knit: '#ffe14d', suede: '#fbf4e6', accent: '#0fa968', tpu: '#ff6a1e', foam: '#efe8d8', rubber: '#0fa968', rubberTone: '#0fa968', lace: '#0fa968', tongue: '#ffe14d', webbing: '#0fa968', insole: '#0fa968', lining: '#e6c524' } },
-      { id: '03', name: 'Static', look: 'Black and lime', chip: ['#1b1c1f', '#b9ee1e'], world: '#6b3bf2', type: PAPER, inks: ['#b9ee1e', '#4a1fd0'],
-        palette: { ...spring, knit: '#1f2024', suede: '#33343a', accent: '#b9ee1e', tpu: '#f4f1ea', foam: '#e4e1d8', rubber: '#1d1d20', rubberTone: '#b9ee1e', lace: '#b9ee1e', tongue: '#26272b', webbing: '#b9ee1e', insole: '#b9ee1e', lining: '#17181a' } },
+      { id: '01', name: 'Swamp', look: 'Croc green', chip: ['#57c91f', '#12633a'], world: '#19b7f0', type: INK, inks: ['#fbf4e6', '#0b8fc9'], palette: snap },
+      { id: '02', name: 'Bubblegum', look: 'Pink and red', chip: ['#ff8fc2', '#e8203a'], world: '#ffe14d', type: INK, inks: ['#fbf4e6', '#ffb800'],
+        palette: { ...snap, synthetic: '#ff8fc2', suede: '#e8203a', accent: '#7a1038', foam: '#ff8fc2', foamTone: '#ff8fc2', rubber: '#5e0f2c', rubberTone: '#5e0f2c' } },
+      { id: '03', name: 'Night shift', look: 'Black and orange', chip: ['#232428', '#ff6a1e'], world: '#6b3bf2', type: PAPER, inks: ['#ff6a1e', '#4a1fd0'],
+        palette: { ...snap, synthetic: '#2a2b30', suede: '#ff6a1e', accent: '#ff6a1e', foam: '#2a2b30', foamTone: '#2a2b30', rubber: '#141416', rubberTone: '#141416', insole: '#ff6a1e' } },
     ],
   },
   {

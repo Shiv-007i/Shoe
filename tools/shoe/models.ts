@@ -1,5 +1,6 @@
-import { Part, cell, kit, tOfX } from './kit';
-import { P2, clamp, curve, mix, poly, smax, smooth } from './math';
+import { Part, bolt, cell, kit, tOfX } from './kit';
+import { sweep } from './mesh';
+import { P2, clamp, curve, mix, poly, smax, smooth, spline } from './math';
 
 const LAT: P2[] = [[0, 0.37], [0.15, 0.395], [0.35, 0.4], [0.5, 0.45], [0.68, 0.55], [0.8, 0.53], [0.92, 0.44], [1, 0.34]];
 const MED: P2[] = [[0, 0.37], [0.15, 0.385], [0.35, 0.34], [0.5, 0.36], [0.68, 0.5], [0.8, 0.5], [0.92, 0.4], [1, 0.28]];
@@ -34,7 +35,7 @@ function shift(): Part[] {
   k.patch('blade', 'tpu', blade, { lift: 0.026, thick: 0.075, bevel: 0.11 });
   k.patch('tongue', 'tongue', k.tongue(0.332), { lift: -0.03, thick: 0.03, bevel: 0.07, back: -0.07 });
   k.patch('tongue', 'accent', k.mark(0, -1.085, 0.075, 'top'), { lift: 0.002, thick: 0.014, bevel: 0.01 });
-  k.patch('overlay', 'tpu', k.mark(0, 0.19, 0.11, 'side'), { lift: 0.047, thick: 0.014, bevel: 0.01 });
+  k.patch('overlay', 'tpu', k.mark(0, 0.4, 0.1, 'side'), { lift: 0.047, thick: 0.014, bevel: 0.01 });
   k.stitch(mudguard, 0.034, 0.034);
   k.stitch(eyestay, 0.03, 0.05);
   k.stitch(strap, 0.03, 0.035);
@@ -69,6 +70,12 @@ function shift(): Part[] {
     d = smax(d, holeB(s, y) + 0.005, 0.035);
     return k.hollow(d, x, y, z);
   }, (p) => smooth(-0.004, 0.012, wing(1.5 - p[0], p[1])));
+  // The windows are not empty: a ribbed lime cushion sits inside, set back from the frame.
+  k.sole('midsole', 'tpu', 0.0125, (x, y, z) => {
+    const s = 1.5 - x;
+    const rib = 0.016 * Math.sin((s * 0.9 + y * 0.35) * 58);
+    return smax(Math.min(-holeA(s, y), -holeB(s, y)) - 0.03, k.print(x, z) - 0.035 - rib, 0.02);
+  }, () => 0);
 
   // Outsole: a thin skin with angular lugs.
   const lugs = (x: number, z: number) => {
@@ -82,16 +89,20 @@ function shift(): Part[] {
     const wrap = 0.2 * smooth(0.9, 1, t) + 0.05 * smooth(0.07, 0, t);
     const edge = k.print(x, z) - mix(0.115, 0.085, smooth(0.1, 0.6, t)) - 0.01 * smooth(0.9, 1, t);
     let skin = smax(edge, y - (lo + 0.1 + wrap), 0.02);
-    skin = smax(skin, lo + 0.065 + 0.03 * arch(x, z) - y, 0.012);
+    skin = smax(skin, lo + 0.065 - y, 0.012);
     let lug = smax(edge + 0.012, lo + 0.05 * arch(x, z) * 2 - y, 0.014);
     lug = smax(lug, 0.024 - lugs(x, z).gap * 0.9, 0.012);
     lug = smax(lug, arch(x, z) * 0.2 - 0.012, 0.02);
-    lug = Math.max(lug, y - (lo + 0.085));
-    return Math.min(skin, lug);
+    // Under the arch: a shank of fine ribs around the brand's bolt, so the grip never stops.
+    const inside = 0.03 - arch(x, z) * 0.2;
+    const badge = -bolt((0.06 - x) / 0.26, (z - 0.02) / 0.26) * 0.26;
+    const ribs = smax(smax((Math.abs((((x * 9 + Math.abs(z - 0.02) * 5) % 1) + 1) % 1 - 0.5) - 0.27) * 0.1, lo + 0.03 - y, 0.01), 0.035 - badge, 0.01);
+    const shank = smax(Math.min(ribs, smax(badge, lo + 0.008 - y, 0.01)), inside, 0.012);
+    return Math.min(skin, Math.max(Math.min(lug, shank), y - (lo + 0.085)));
   }, (p, n) => {
     const t = tOfX(p[0]);
     const c = lugs(p[0], p[2]);
-    return n[1] < 0.4 && c.gap > 0.02 && p[1] < ground(t) + 0.055 && Math.abs(p[2] - centre(t)) < 0.24 && c.id > 0.45 ? 1 : 0;
+    return n[1] < 0.4 && c.gap > 0.02 && p[1] < ground(t) + 0.055 && Math.abs(p[2] - centre(t)) < 0.24 && (arch(p[0], p[2]) > 0.01 ? bolt((0.06 - p[0]) / 0.26, (p[2] - 0.02) / 0.26) > -0.05 : c.id > 0.45) ? 1 : 0;
   }, 0.56);
   return k.parts;
 }
@@ -299,56 +310,70 @@ function slip(): Part[] {
   return k.parts;
 }
 
-/** SPRING-05. The bouncer: a light knit on six rubber bellows, with daylight between them. */
-function spring(): Part[] {
+/** SNAP-05. The clog: round, full of holes, and it has teeth. */
+function snap(): Part[] {
   const k = kit({
-    lat: LAT, med: MED,
-    top: [[0, 1.5], [0.25, 1.46], [0.32, 1.12], [0.37, 0.94], [0.45, 0.75], [0.55, 0.6], [0.65, 0.5], [0.75, 0.43], [0.84, 0.37], [0.92, 0.31], [1, 0.26]],
-    feather: [[0, 0.72], [0.25, 0.68], [0.5, 0.6], [0.75, 0.53], [1, 0.58]],
-    ground: [[0, 0.1], [0.08, 0.015], [0.18, 0], [0.7, 0], [0.85, 0.05], [1, 0.2]],
-    heel: [[0, 0], [0.2, 0.03], [0.45, 0.01], [0.7, -0.05], [1, 0.01]],
-    toe: [0.81, 2.1],
-    collar: [[0, 1.02], [0.05, 0.96], [0.16, 0.68], [0.24, 0.7], [0.33, 0.94], [0.37, 1.1], [0.42, 1.7]],
-    throat: [[0.33, 0.19], [0.45, 0.16], [0.6, 0.13], [0.72, 0.1]],
-    throatEnd: 0.68,
+    lat: LAT.map(([t, w]): P2 => [t, w * 1.08]), med: MED.map(([t, w]): P2 => [t, w * 1.1]),
+    top: [[0, 1.0], [0.3, 1.0], [0.42, 0.98], [0.55, 0.92], [0.7, 0.82], [0.85, 0.68], [1, 0.5]],
+    feather: [[0, 0.46], [0.2, 0.4], [0.45, 0.38], [0.7, 0.33], [0.88, 0.34], [1, 0.38]],
+    ground: [[0, 0.09], [0.08, 0.015], [0.2, 0], [0.72, 0], [0.86, 0.035], [1, 0.14]],
+    heel: [[0, 0], [1, 0.02]],
+    toe: [0.8, 2.6],
+    square: 3,
+    collar: [[0, 0.2], [0.14, 0.2], [0.27, 0.3], [0.36, 0.52], [0.42, 0.76], [0.47, 1.12], [0.5, 1.8]],
   });
-  const arc = (r: number, w: number) => k.trim((t, g) => w - Math.abs(Math.hypot(t * 3 - 0.55, (g + 0.05) * 1.15) - r), 0.02);
-  const toe = k.trim((t, g) => Math.hypot(t * 3 - 1.5, g * 0.8) - 1.02 + 0.06 * Math.sin(g * 9), 0.03);
-  const eyestay = k.eyestay(0.335, 0.74, 0.13);
-  k.patch('upper', 'knit', k.shell, { lift: 0, thick: 0.014, back: -0.035 });
-  k.patch('overlay', 'suede', toe, { lift: 0.008, thick: 0.02 });
-  k.patch('overlay', 'suede', eyestay, { lift: 0.02, thick: 0.024 });
-  [[0.42, 'accent'], [0.66, 'tpu'], [0.9, 'accent']].forEach(([r, m], i) => k.patch(i === 1 ? 'blade' : 'overlay', m as string, arc(r as number, 0.055), { lift: 0.014, thick: 0.036, bevel: 0.05 }));
-  k.patch('tongue', 'tongue', k.tongue(0.325), { lift: -0.03, thick: 0.035, bevel: 0.08, back: -0.075 });
-  k.patch('tongue', 'tpu', k.mark(0, -1.07, 0.08, 'top'), { lift: 0.006, thick: 0.014, bevel: 0.01 });
-  k.stitch(toe, 0.03, 0.029);
-  k.stitch(eyestay, 0.028, 0.045);
-  k.roll(0.355, 0.054);
-  k.insole();
-  k.laces([0.4, 0.456, 0.512, 0.568, 0.624], 0.046, 0.01);
-  k.loop([[1.53, 1.24, 0], [1.54, 1.4, 0], [1.55, 1.54, 0], [1.6, 1.68, 0], [1.56, 1.78, 0], [1.47, 1.75, 0], [1.44, 1.62, 0], [1.42, 1.48, 0]], 0.075);
-  const { feather, ground, centre } = k.L;
-  const pods = [[1.22, 0.2], [1.22, -0.2], [0.62, 0.22], [0.62, -0.2], [0.02, 0.22], [0.02, -0.17], [-0.55, 0.3], [-0.55, -0.24], [-1.08, 0.17], [-1.08, -0.22]];
-  const pod = (x: number, y: number, z: number) => {
-    let d = 9;
-    for (const [px, pz] of pods) d = Math.min(d, Math.hypot(x - px, z - centre(tOfX(px)) - pz) - 0.165 - 0.032 * Math.sin(y * 52));
-    return d;
+  const { feather, ground, half, on, halfW } = k.L;
+  // How far round the edge a point is, so the teeth stay one size around the toe.
+  const N = 600;
+  const run = [0];
+  for (let i = 1; i <= N; i++) run.push(run[i - 1] + Math.hypot(3 / N, halfW(i / N, 1) - halfW((i - 1) / N, 1)));
+  const along = (t: number) => run[Math.round(clamp(t) * N)];
+  const holes = (t: number, g: number, G: number, side: number) => {
+    const u = (G - g) * side;
+    const v = t * 3 - 1.86;
+    const row = Math.round(v / 0.17);
+    if (row < 0 || row > 4) return 1;
+    const odd = row % 2 ? 0.5 : 0;
+    const col = Math.round(u / 0.21 - odd) + odd;
+    return Math.abs(col) > 2.1 - row * 0.22 ? 1 : Math.hypot(u - col * 0.21, v - row * 0.17) - 0.05;
   };
-  const deck = (t: number) => feather(t) - 0.11;
+  k.patch('upper', 'synthetic', (t, g, G, side) => Math.min(k.shell(t, g, G, side), holes(t, g, G, side)), { lift: 0, thick: 0.05, bevel: 0.05, back: -0.05 });
+  // The grin: a dark mouth, and two rows of teeth that nearly meet.
+  const lip = (t: number) => 0.3 + 0.13 * smooth(0.66, 0.5, t);
+  const mouth = (t: number, g: number) => Math.min(lip(t) - g, g + 0.3 - 0.76 * smooth(0.62, 0.49, t));
+  const tooth = (t: number, shift: number) => Math.abs((((along(t) / 0.17 + shift) % 1) + 1) % 1 - 0.5) * 2;
+  k.patch('overlay', 'accent', mouth, { lift: 0.036, thick: 0.02 });
+  k.patch('overlay', 'thread', (t, g) => Math.min((0.07 + 0.12 * tooth(t, 0) - g) * 0.7, mouth(t, g) - 0.012), { lift: 0.05, thick: 0.034, bevel: 0.03 });
+  k.patch('overlay', 'thread', (t, g) => Math.min((g - lip(t) + 0.01 + 0.13 * tooth(t, 0.5)) * 0.7, mouth(t, g) - 0.004), { lift: 0.05, thick: 0.034, bevel: 0.03 });
+  // Eyes on top, half shut. It has seen your other shoes.
+  const eyes = [1, -1].map((s) => on(0.535, half(0.535) - 0.27, s, 0.075));
+  const ball = (x: number, y: number, z: number, r: number, dx = 0, dy = 0) => Math.min(...eyes.map((e) => Math.hypot(x - e[0] - dx, y - e[1] - dy, z - e[2]) - r));
+  k.sole('overlay', 'thread', 0.0135, (x, y, z) => ball(x, y, z, 0.128), () => 0, 1.7);
+  k.sole('overlay', 'synthetic', 0.0135, (x, y, z) => smax(ball(x, y, z, 0.156), (eyes[0][0] - x) * 0.72 - (y - eyes[0][1]) * 0.7 + 0.02, 0.02), () => 0, 1.7);
+  k.sole('overlay', 'rubber', 0.0125, (x, y, z) => Math.min(...eyes.map((e, i) => Math.hypot(x - e[0] + 0.088, y - e[1] + 0.012, z - e[2] - (i ? -0.062 : 0.062)) - 0.052)), () => 0, 1.7);
+  // The strap swings on two rivets.
+  const pin = 0.385;
+  k.patch('blade', 'suede', (t, g) => 0.1 - Math.hypot((t - pin) * 3, g - 0.4), { lift: 0.075, thick: 0.05, bevel: 0.04 });
+  const from = on(pin, 0.4, 1, 0.06);
+  const to = on(pin, 0.4, -1, 0.06);
+  const path = spline([from, [0.72, 0.9, from[2] + 0.03], [1.2, 1.0, 0.41], [1.53, 1.05, 0.2], [1.62, 1.06, 0], [1.53, 1.05, -0.18], [1.2, 1.0, -0.38], [0.72, 0.9, to[2] - 0.03], to], 120);
+  sweep(k.part('blade', 'suede'), path, (i) => [Math.max(0, path[i][0] - 0.9) * 1.1, 0, path[i][2]], 0.095, 0.03, 3);
+  k.insole();
   k.sole('midsole', 'foam', 0.0135, (x, y, z) => {
     const t = tOfX(x);
-    let d = smax(k.print(x, z) - 0.075 - 0.02 * Math.sin((y - deck(t)) * 14), y - feather(t) - 0.075 - 0.08 * smooth(0.1, 0, t), 0.05);
-    d = smax(d, deck(t) - y, 0.03);
-    return k.hollow(d, x, y, z);
-  }, () => 0, 1.05);
-  k.sole('outsole', 'rubber', 0.0135, (x, y, z) => {
+    const lo = ground(t);
+    const top = feather(t) + 0.045 + 0.05 * smooth(0.12, 0, t);
+    const groove = 0.028 * smooth(0.035, 0.012, Math.abs(y - mix(lo, top, 0.62)));
+    return k.hollow(smax(smax(k.print(x, z) - 0.105 + groove, y - top, 0.05), lo + 0.05 - y, 0.03), x, y, z);
+  }, () => 0, 0.8);
+  k.sole('outsole', 'rubber', 0.0125, (x, y, z) => {
     const t = tOfX(x);
     const lo = ground(t);
-    const plate = smax(smax(k.print(x, z) - 0.07, y - (lo + 0.125 + 0.1 * smooth(0.93, 1, t)), 0.03), lo + 0.05 - y, 0.012);
-    const grip = smax(smax(k.print(x, z) - 0.05, lo - y, 0.012), (Math.abs((((Math.abs(z) * 0.9 + x) * 6.5) % 1 + 1) % 1 - 0.5) - 0.32) * 0.1, 0.01);
-    const legs = Math.max(pod(x, y, z), y - deck(t) - 0.03, lo + 0.08 - y);
-    return Math.min(plate, legs, Math.max(grip, y - lo - 0.08));
-  }, (p) => { const t = tOfX(p[0]); return p[1] > ground(t) + 0.15 && p[1] < deck(t) ? 1 : 0; }, 0.75);
+    const edge = k.print(x, z) - 0.115;
+    const skin = smax(smax(edge, y - lo - 0.09, 0.02), lo + 0.045 - y, 0.012);
+    const zig = Math.abs((((x * 4.4 + Math.abs((((z * 3.2) % 1) + 1) % 1 - 0.5) * 1.3) % 1) + 1) % 1 - 0.5);
+    return Math.min(skin, Math.max(smax(smax(edge + 0.012, lo - y, 0.012), (zig - 0.33) * 0.14, 0.01), y - lo - 0.07));
+  }, () => 0, 0.4);
   return k.parts;
 }
 
@@ -498,4 +523,4 @@ function siesta(): Part[] {
   return k.parts;
 }
 
-export const builders = { shift, skid, stomp, slip, spring, scout, spike, siesta };
+export const builders = { shift, skid, stomp, slip, snap, scout, spike, siesta };

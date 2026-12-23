@@ -129,7 +129,7 @@ test('the shop is its own page, and Back returns to the film where it was left',
 test('every shoe performs in 3D, and its card sells it', async ({ page }) => {
   const errors = await open(page, '');
   await page.waitForTimeout(3500);
-  for (const [i, id] of ['skid', 'stomp', 'slip', 'spring', 'scout', 'spike', 'siesta'].entries()) {
+  for (const [i, id] of ['skid', 'stomp', 'slip', 'snap', 'scout', 'spike', 'siesta'].entries()) {
     await go(page, 11.4 + i * 1.6 + 0.95, 500);
     const scene = page.locator(`#show-${id}`);
     await expect(scene).toHaveClass(/on/);
@@ -152,11 +152,52 @@ test('every shoe performs in 3D, and its card sells it', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('SHIFT-01 can be bought from its own 3D scenes', async ({ page }) => {
+  const errors = await open(page);
+  await expect(page.getByRole('navigation', { name: 'Main' })).not.toContainText(/2D|3D/);
+  await go(page, 9.9);
+  await expect(page.locator('#sole').getByRole('button', { name: 'Get SHIFT-01 for ₹8,999' })).toBeVisible();
+  await go(page, 2.2);
+  await page.locator('#real').getByRole('button', { name: 'Try on SHIFT-01' }).click();
+  await expect(page.locator('#buy')).toHaveClass(/on/);
+  await go(page, 2.2);
+  await page.locator('#real').getByRole('button', { name: 'Get SHIFT-01 for ₹8,999' }).click();
+  await expect(page).toHaveURL(/#\/shop\/shift$/);
+  await expect(page.locator('#shop-shift h3')).toBeInViewport();
+  expect(errors).toEqual([]);
+});
+
+test('Today I am: every mood finds its shoe, and surprise me finds another', async ({ page }) => {
+  const errors = await open(page);
+  await toShop(page);
+  await page.getByRole('button', { name: 'Which pair am I?' }).click();
+  const today = page.locator('#today');
+  // The page glides there; wait for it to arrive.
+  await expect.poll(async () => Math.abs((await today.boundingBox())!.y)).toBeLessThan(1);
+  const moods = { 'falling over': 'SKID-02', 'being loud': 'STOMP-03', 'in a hurry': 'SLIP-04', 'past caring': 'SNAP-05', 'getting lost': 'SCOUT-06', winning: 'SPIKE-07', 'doing nothing': 'SIESTA-08', 'running late': 'SHIFT-01' };
+  const left = async () => (await today.locator('h2').boundingBox())!.x;
+  const x = await left();
+  for (const [mood, code] of Object.entries(moods)) {
+    await today.getByRole('radio', { name: mood }).check({ force: true });
+    await expect(today.locator('h3')).toHaveText(code);
+    expect(Math.abs((await left()) - x), 'the words jump while the colour spreads').toBeLessThan(2);
+  }
+  await expect(today.locator('.ink-drop')).toHaveCount(0);
+  await expect(today).toHaveCSS('background-color', 'rgb(255, 106, 30)');
+  await today.getByRole('button', { name: /Surprise me/ }).click();
+  await page.waitForTimeout(1800);
+  await expect(today.locator('h3')).not.toHaveText('SHIFT-01');
+  const code = await today.locator('h3').innerText();
+  await today.getByRole('button', { name: /Show me/ }).click();
+  await expect(page.locator('.wall h3', { hasText: code })).toBeInViewport();
+  expect(errors).toEqual([]);
+});
+
 test('every shoe and colorway can be bought from its poster', async ({ page }) => {
   const errors = await open(page);
   await toShop(page);
-  const prices: Record<string, string> = { 'SHIFT-01': '₹8,999', 'SKID-02': '₹6,499', 'STOMP-03': '₹11,999', 'SLIP-04': '₹5,499', 'SPRING-05': '₹9,499', 'SCOUT-06': '₹10,999', 'SPIKE-07': '₹12,499', 'SIESTA-08': '₹3,999' };
-  const last: Record<string, string> = { 'SHIFT-01': 'Ultra', 'SKID-02': 'Cherry', 'STOMP-03': 'Midnight', 'SLIP-04': 'Ink', 'SPRING-05': 'Static', 'SCOUT-06': 'Night', 'SPIKE-07': 'Siren', 'SIESTA-08': 'Midnight snack' };
+  const prices: Record<string, string> = { 'SHIFT-01': '₹8,999', 'SKID-02': '₹6,499', 'STOMP-03': '₹11,999', 'SLIP-04': '₹5,499', 'SNAP-05': '₹4,499', 'SCOUT-06': '₹10,999', 'SPIKE-07': '₹12,499', 'SIESTA-08': '₹3,999' };
+  const last: Record<string, string> = { 'SHIFT-01': 'Ultra', 'SKID-02': 'Cherry', 'STOMP-03': 'Midnight', 'SLIP-04': 'Ink', 'SNAP-05': 'Night shift', 'SCOUT-06': 'Night', 'SPIKE-07': 'Siren', 'SIESTA-08': 'Midnight snack' };
   for (const code of Object.keys(prices)) {
     await toShop(page);
     const p = await poster(page, code);
@@ -169,7 +210,7 @@ test('every shoe and colorway can be bought from its poster', async ({ page }) =
     await page.keyboard.press('Escape');
   }
   await page.getByRole('button', { name: 'Bag, 8 pairs' }).click();
-  await expect(page.getByRole('dialog', { name: 'Bag' }).locator('.sum')).toContainText('₹69,992');
+  await expect(page.getByRole('dialog', { name: 'Bag' }).locator('.sum')).toContainText('₹64,992');
   expect(errors).toEqual([]);
 });
 
@@ -278,7 +319,7 @@ test('a poster leads to the same shoe in 3D, and quick changes settle on the las
   await expect(product.locator('h2')).toHaveText('STOMP-03');
   await expect(product.locator('.price')).toContainText('Moss');
   const reel = page.locator('.reel');
-  for (const code of ['SKID-02', 'SPRING-05', 'SHIFT-01', 'SLIP-04']) await reel.getByRole('radio', { name: code }).check({ force: true });
+  for (const code of ['SKID-02', 'SNAP-05', 'SHIFT-01', 'SLIP-04']) await reel.getByRole('radio', { name: code }).check({ force: true });
   await expect(product.locator('h2')).toHaveText('SLIP-04');
   await page.mouse.move(720, 405);
   await page.waitForTimeout(3500);
@@ -353,12 +394,12 @@ for (const [name, setup] of [
     expect(errors).toEqual([]);
   });
 
-for (const [width, height] of [[360, 640], [390, 844], [844, 390], [768, 1024], [1280, 640], [1912, 980]])
+for (const [width, height] of [[360, 640], [390, 844], [844, 390], [768, 1024], [1280, 640], [1440, 810], [1912, 980]])
   test(`fits ${width}x${height}`, async ({ browser }) => {
     const phone = Math.min(width, height) < 700;
     const page = await browser.newPage({ viewport: { width, height }, hasTouch: phone, isMobile: phone, baseURL: 'http://localhost:4188' });
     await open(page);
-    for (const [t, sel] of [[0, '.hello .button'], [2.2, '.shout p'], [6.3, '.swatch'], [12.6, '#show-skid .hype'], [14.2, '#show-stomp .hype'], [23.8, '.product h2'], [23.8, '.product .hot'], [23.8, '.product .sizes'], [23.8, '.reel'], [25.4, '#print .button']] as const) {
+    for (const [t, sel] of [[0, '.hello .button'], [2.2, '.shout p'], [2.2, '#real .buttons'], [9.9, '#sole .buttons'], [6.3, '.swatch'], [12.6, '#show-skid .hype'], [14.2, '#show-stomp .hype'], [23.8, '.product h2'], [23.8, '.product .hot'], [23.8, '.product .sizes'], [23.8, '.reel'], [25.4, '#print .button']] as const) {
       await go(page, t, 1100);
       const box = (await page.locator(sel).boundingBox())!;
       expect(box.x, `${sel} is off the left`).toBeGreaterThanOrEqual(-6);
@@ -367,7 +408,16 @@ for (const [width, height] of [[360, 640], [390, 844], [844, 390], [768, 1024], 
       expect(box.y + box.height, `${sel} is below the fold`).toBeLessThanOrEqual(height + 1);
     }
     await toShop(page);
-    for (const [i, id] of ['shift', 'skid', 'stomp', 'slip', 'spring', 'scout', 'spike', 'siesta'].entries()) {
+    await page.evaluate(() => scrollTo(0, document.getElementById('today')!.offsetTop));
+    await page.waitForTimeout(700);
+    for (const sel of ['.today-list h2', '.today-list .text-button', '.today-card']) {
+      const box = (await page.locator(sel).boundingBox())!;
+      expect(box.x, `${sel} is off the left`).toBeGreaterThanOrEqual(-6);
+      expect(box.x + box.width, `${sel} is off the right`).toBeLessThanOrEqual(width + 6);
+      expect(box.y, `${sel} is under the header`).toBeGreaterThanOrEqual(48);
+      expect(box.y + box.height, `${sel} is below the fold`).toBeLessThanOrEqual(height + 1);
+    }
+    for (const [i, id] of ['shift', 'skid', 'stomp', 'slip', 'snap', 'scout', 'spike', 'siesta'].entries()) {
       await page.evaluate((n) => {
         const wall = document.querySelector<HTMLElement>('.wall')!;
         scrollTo(0, wall.getBoundingClientRect().top + scrollY + n * (wall.firstElementChild as HTMLElement).offsetHeight);

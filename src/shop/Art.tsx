@@ -83,16 +83,22 @@ const Water = ({ a, b }: { a: string; b: string }) => (
   </>
 );
 
-/** A trampoline, and everything that ever bounced on it. */
-const Trampoline = ({ a, b }: { a: string; b: string }) => (
+/** A pond with something in it, looking at your feet. */
+const Swamp = ({ a, b }: { a: string; b: string }) => (
   <>
-    {[560, 420, 280, 150].map((n, i) => <circle key={n} className="ring" cx="1010" cy="760" r={n} fill={i % 2 ? a : b} style={{ animationDelay: `${-i * 0.13}s` }} />)}
-    {[[230, 210, 1], [1420, 150, 0.7], [700, 120, 0.6]].map(([x, y, k], i) => (
-      <path key={i} className="puff" d="M0 40a40 40 0 0 1 70-28a52 52 0 0 1 96 8a36 36 0 0 1 14 70H20a26 26 0 0 1-20-50Z" fill={W} transform={`translate(${x} ${y}) scale(${k})`} />
+    <circle cx="1060" cy="400" r="290" fill={a} />
+    {[[90, 300], [170, 200], [250, 330], [1420, 240], [1510, 330]].map(([x, y], i) => (
+      <g key={x} className="sway" style={{ animationDelay: `${-i * 0.7}s` }}>
+        <path d={`M${x} 760V${y}`} stroke={K} strokeWidth="12" />
+        <rect x={x - 19} y={y - 20} width="38" height="130" rx="19" fill={K} />
+      </g>
     ))}
-    <path d="M-50 800H1650V950H-50Z" fill={K} />
-    <path className="bend" d="M560 790Q1010 850 1460 790" fill="none" stroke={W} strokeWidth="16" strokeLinecap="round" />
-    {range(9).map((i) => <path key={i} d={`M${580 + i * 107} 806l14 26l-28 22l28 22l-14 26`} fill="none" stroke={a} strokeWidth="8" />)}
+    <path className="drift" d={wave(600, 26)} fill={b} />
+    <g className="lurk">
+      {[560, 690].map((x) => <g key={x}><circle cx={x} cy="668" r="54" fill={K} /><circle cx={x} cy="660" r="34" fill={W} /><path d={`M${x} 634v52`} stroke={K} strokeWidth="15" strokeLinecap="round" /></g>)}
+    </g>
+    <path className="drift back" d={wave(700, 24)} fill={K} />
+    <path className="drift quick" d={wave(800, 18)} fill={W} />
   </>
 );
 const ridge = (y: number, h: number, n: number) => `M-400 950V${y}${range(n).map((i) => `l${1200 / n} ${-(h - (i % 3) * h * 0.22)}l${1200 / n} ${h - (i % 3) * h * 0.22}`).join('')}V950Z`;
@@ -128,7 +134,7 @@ const Beach = ({ a, b }: { a: string; b: string }) => (
   </>
 );
 
-const PLACES = { shift: Track, skid: Ramp, stomp: Street, slip: Water, spring: Trampoline, scout: Peaks, spike: Finish, siesta: Beach };
+const PLACES = { shift: Track, skid: Ramp, stomp: Street, slip: Water, snap: Swamp, scout: Peaks, spike: Finish, siesta: Beach };
 export function Art({ model, inks }: { model: ModelId; inks: [string, string] }) {
   const Place = PLACES[model];
   return (
