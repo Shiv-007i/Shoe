@@ -22,6 +22,10 @@ npm test           # browser tests, against the finished site (build first)
 
 `npm test` needs Playwright's browser once: `npx playwright install chromium`.
 
+## Put it online
+
+It is a plain static site: no server, no database, no keys. On [Vercel](https://vercel.com/new), import this repository and press Deploy. `vercel.json` has the caching and security rules, and the local preview uses the same ones, so the tests cover them. Every push to `main` then updates the live site.
+
 ## How it's made
 
 No Blender, no downloaded models, no photos. Everything is code.

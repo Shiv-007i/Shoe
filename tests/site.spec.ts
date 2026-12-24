@@ -43,7 +43,7 @@ const changed = (page: Page, a: Buffer, b: Buffer) =>
     async (pics) => {
       const [x, y] = await Promise.all(
         pics.map(async (p) => {
-          const i = await createImageBitmap(await (await fetch(`data:image/png;base64,${p}`)).blob());
+          const i = await createImageBitmap(new Blob([Uint8Array.from(atob(p), (c) => c.charCodeAt(0))]));
           const g = new OffscreenCanvas(i.width, i.height).getContext('2d')!;
           g.drawImage(i, 0, 0);
           return g.getImageData(0, 0, i.width, i.height).data;
@@ -110,6 +110,13 @@ test('OFFSTEP has left before Move different arrives', async ({ page }) => {
     expect(poseAt(t, false).word, `both headlines at ${t.toFixed(2)}`).toBeLessThan(0.02);
   }
   expect(met).toBe(true);
+});
+
+test('runs under the live site\'s security rules, and can be shared', async ({ page }) => {
+  const res = (await page.goto('/?steady'))!;
+  expect(res.headers()['content-security-policy']).toContain("default-src 'self'");
+  const picture = await page.locator('meta[property="og:image"]').getAttribute('content');
+  expect((await page.request.get(picture!)).headers()['content-type']).toBe('image/jpeg');
 });
 
 test('the opening plays, can be hurried, and is short the second time', async ({ page }) => {
