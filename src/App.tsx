@@ -81,6 +81,7 @@ export function App() {
     return () => void film.listeners.delete(f);
   }, []);
   const inShop = page.name === 'shop';
+  useEffect(() => void document.documentElement.classList.toggle('ready', ready), [ready]);
   useEffect(() => {
     document.title = inShop ? 'The OFFSTEP shop: treat your feet' : 'OFFSTEP: Move different';
     document.documentElement.classList.toggle('in-shop-page', inShop);

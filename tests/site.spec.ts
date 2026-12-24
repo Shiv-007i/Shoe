@@ -119,6 +119,21 @@ test('runs under the live site\'s security rules, and can be shared', async ({ p
   expect((await page.request.get(picture!)).headers()['content-type']).toBe('image/jpeg');
 });
 
+test('the pictures in the reel wait until the 3D is ready', async ({ page }) => {
+  let early = 0;
+  let opened = false;
+  page.on('request', (r) => r.url().includes('/flat-') && !opened && early++);
+  await page.route('**/shoes/shift.bin', async (r) => {
+    await new Promise((f) => setTimeout(f, 1500));
+    opened = true;
+    await r.continue();
+  });
+  await open(page);
+  expect(early).toBe(0);
+  await go(page, 23.8, 1200);
+  expect(await page.locator('.reel .sticker').first().evaluate((e) => getComputedStyle(e).backgroundImage)).toContain('flat-shift');
+});
+
 test('the opening plays, can be hurried, and is short the second time', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
